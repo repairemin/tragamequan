@@ -181,6 +181,8 @@ window.FIREBASE_CONFIG = {
   var COOLDOWN_MS = 20000;        // phải >= 15s (rules phía server chặn dưới 15s)
   var AVATAR_DIR = 'avatars/lvl'; // ảnh: avatars/lvl1.png ... avatars/lvl10.png
   var NAME_RE = /^[a-z0-9_]{3,20}$/;
+  // Thông báo hệ thống hiện ở phòng chung mỗi khi có người đăng nhập
+  var RULES_TEXT = 'Nghiêm cấm sử dụng ngôn từ khiêu khích, chia rẽ, tuyên truyền, chống phá Nhà nước CHXHCN Việt Nam. Nghiêm cấm tuyên truyền các nội dung bị Nhà nước cấm, cũng như các nội dung đi ngược với thuần phong mỹ tục!!!';
 
   function need(lv){return Math.round(30*Math.pow(lv,1.5))}   // XP cần để lên level kế tiếp
   function calc(total){var l=1,x=total;while(l<MAX_LEVEL&&x>=need(l)){x-=need(l);l++}return {l:l,xp:x}}
@@ -430,6 +432,7 @@ window.FIREBASE_CONFIG = {
     if(started)return;started=true;
     me.uid=r.uid;me.n=r.username;me.r=safeRole(r.role);me.total=r.total||0;me.l=calc(me.total).l;me.last=0;me.lastTxt='';
     renderUsers();renderMe(false);renderTabs();adminUi();
+    sys(RULES_TEXT,'room');
 
     // 0) Theo dõi hồ sơ của mình: admin đổi chức vụ thì cập nhật ngay
     unsubs.push(fs.doc('accounts/'+me.uid).onSnapshot(function(s){
