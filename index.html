@@ -89,6 +89,10 @@ button[hidden]{display:none}
 .admbox ul{list-style:none;margin:0 0 1rem;padding:0}
 .admbox li{display:flex;align-items:center;gap:.6rem;padding:.35rem 0;border-bottom:1px solid var(--line)}
 .admbox li.none{color:var(--dim);border:0}
+.admbox li span{min-width:0;overflow-wrap:anywhere}
+.admbox select{padding:.6rem .7rem;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.admbox form.col{flex-direction:column;align-items:stretch;margin-bottom:.4rem}
+.admbox form.col input{flex:none}
 </style>
 </head>
 <body>
@@ -126,10 +130,29 @@ button[hidden]{display:none}
   <div class="admbox" role="dialog" aria-label="Quản trị">
     <h2>Quản trị</h2>
     <div class="admbody">
-      <form id="admf" autocomplete="off"><input type="text" id="admu" maxlength="20" placeholder="Tên tài khoản cần thăng SMOD" aria-label="Tên tài khoản"><button type="submit">Thăng</button></form>
       <p class="amsg" id="admm" role="alert"></p>
-      <h3>Danh sách SMOD</h3>
+
+      <h3>Thăng SMOD</h3>
+      <form id="admf" autocomplete="off"><input type="text" id="admu" maxlength="20" placeholder="Tên tài khoản" aria-label="Tên tài khoản cần thăng SMOD"><button type="submit">Thăng</button></form>
+      <h3>SMOD hiện tại</h3>
       <ul id="smods"></ul>
+
+      <h3>Khóa tài khoản (BAN)</h3>
+      <form id="banf" class="col" autocomplete="off">
+        <input type="text" id="banu" maxlength="20" placeholder="Tên tài khoản cần ban" aria-label="Tên tài khoản cần ban">
+        <select id="band" aria-label="Thời gian ban">
+          <option value="3600000">1 giờ</option>
+          <option value="86400000" selected>1 ngày</option>
+          <option value="604800000">7 ngày</option>
+          <option value="2592000000">30 ngày</option>
+          <option value="perm">Vĩnh viễn</option>
+        </select>
+        <input type="text" id="banr" maxlength="100" placeholder="Lý do (không bắt buộc)" aria-label="Lý do ban">
+        <button type="submit">Ban</button>
+      </form>
+      <h3>Đang bị ban</h3>
+      <ul id="bans"></ul>
+
       <button type="button" class="out" id="admx" style="margin-left:0">Đóng</button>
     </div>
   </div>
@@ -363,7 +386,38 @@ window.FIREBASE_CONFIG = {
       });
     }).catch(function(err){console.error(err)});
   }
-  $('admb').addEventListener('click',function(){$('adm').hidden=false;admMsg('');refreshSmods();$('admu').focus()});
+  function setBan(name,ms,reason){
+    if(name===me.n)return Promise.reject(new Error('Không tự ban chính mình được.'));
+    return getUid(name).then(function(uid){
+      return fs.doc('accounts/'+uid).update({bannedUntil:firebase.firestore.Timestamp.fromMillis(ms),banReason:reason||''});
+    },function(){throw new Error('Không tìm thấy tài khoản "'+name+'".')}).then(refreshBans);
+  }
+  function refreshBans(){
+    var ul=$('bans');
+    return fs.collection('accounts').where('bannedUntil','>',firebase.firestore.Timestamp.now()).get().then(function(s){
+      ul.textContent='';
+      if(s.empty){var li=document.createElement('li');li.className='none';li.textContent='Không có ai bị ban.';ul.appendChild(li);return}
+      s.forEach(function(d){
+        var a=d.data(),n=String(a.username);
+        var li=document.createElement('li');
+        var sp=document.createElement('span');sp.textContent=n+' ('+banWhen(banMs(a))+')';
+        if(a.banReason)sp.title='Lý do: '+a.banReason;
+        var b=document.createElement('button');b.type='button';b.className='out';b.textContent='Gỡ ban';
+        b.onclick=function(){setBan(n,0,'').then(function(){admMsg('Đã gỡ ban '+n+'.',true)}).catch(admErr)};
+        li.appendChild(sp);li.appendChild(b);ul.appendChild(li);
+      });
+    }).catch(function(err){console.error(err)});
+  }
+  $('banf').addEventListener('submit',function(e){
+    e.preventDefault();
+    var n=$('banu').value.trim(),d=$('band').value;
+    if(!NAME_RE.test(n))return admMsg('Nhập đúng tên tài khoản cần ban.');
+    var ms=d==='perm'?PERM_AT:Date.now()+parseInt(d,10);
+    setBan(n,ms,$('banr').value.trim().slice(0,100)).then(function(){
+      admMsg('Đã ban '+n+' '+banWhen(ms)+'.',true);$('banu').value='';$('banr').value='';
+    }).catch(admErr);
+  });
+  $('admb').addEventListener('click',function(){$('adm').hidden=false;admMsg('');refreshSmods();refreshBans();$('admu').focus()});
   $('admx').addEventListener('click',function(){$('adm').hidden=true});
   $('admf').addEventListener('submit',function(e){
     e.preventDefault();
@@ -380,6 +434,7 @@ window.FIREBASE_CONFIG = {
     // 0) Theo dõi hồ sơ của mình: admin đổi chức vụ thì cập nhật ngay
     unsubs.push(fs.doc('accounts/'+me.uid).onSnapshot(function(s){
       if(!s.exists)return;
+      if(isBanned(s.data())){kick(s.data());return}
       var rr=safeRole(s.data().role);
       if(rr===me.r)return;
       me.r=rr;renderMe(false);renderUsers();adminUi();presence(me2p());
@@ -446,10 +501,27 @@ window.FIREBASE_CONFIG = {
   };
   function errMsg(e){return (e&&ERR[e.code])||(e&&e.message)||'Có lỗi xảy ra, thử lại sau.'}
 
+  var PERM_AT=Date.UTC(2100,0,1);
+  function banMs(a){return a&&a.bannedUntil&&a.bannedUntil.toMillis?a.bannedUntil.toMillis():0}
+  function isBanned(a){return banMs(a)>Date.now()}
+  function fmtDate(ms){
+    var d=new Date(ms);function z(n){return ('0'+n).slice(-2)}
+    return z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes());
+  }
+  function banWhen(ms){return ms>=Date.UTC(2090,0,1)?'vĩnh viễn':'đến '+fmtDate(ms)}
+  function banText(a){return 'Tài khoản đã bị khóa '+banWhen(banMs(a))+(a.banReason?'. Lý do: '+a.banReason:'.')}
+  function kick(a){
+    var t=banText(a),p=stopRoom();
+    $('room').hidden=true;$('auth').hidden=false;$('ap').value='';$('ap2').value='';
+    show('login');msg(t);
+    p.then(function(){return auth.signOut()}).catch(noop);
+  }
+
   function loadAccount(user){
     return fs.doc('accounts/'+user.uid).get().then(function(s){
       if(!s.exists)throw new Error('Tài khoản chưa có hồ sơ trong phòng. Hãy đăng ký lại bằng email khác.');
       var a=s.data();
+      if(isBanned(a))return auth.signOut().catch(noop).then(function(){throw new Error(banText(a))});
       return {uid:user.uid,username:a.username,total:a.total||0,role:a.role||'user'};
     });
   }
@@ -538,7 +610,7 @@ window.FIREBASE_CONFIG = {
     auth.onAuthStateChanged(function(user){
       if(!user||busy||started)return;
       busy=true;
-      loadAccount(user).then(enter).catch(noop).then(function(){busy=false});
+      loadAccount(user).then(enter).catch(function(e){msg(errMsg(e))}).then(function(){busy=false});
     });
   }
   show('login');
