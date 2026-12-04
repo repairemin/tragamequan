@@ -438,11 +438,12 @@ window.FIREBASE_CONFIG = {
     }).catch(noop);
   }
     var GEM_MOD = 2000, GEM_MIN_LV = 1, gemTried = 0;
-  function claimGem(ms){
+    function claimGem(ts){
+    var ms=Math.floor(ts.toMillis());
     fs.doc('gems/'+me.uid+'_'+ms).set({
-      uid: me.uid, type: 'bless',
-      x: firebase.firestore.Timestamp.fromMillis(ms)
-    }).then(function(){ sys('Bạn nhặt được Ngọc Bless!','room') }).catch(noop);
+      uid: me.uid, type: 'bless', x: ts
+    }).then(function(){ sys('Bạn nhặt được Ngọc Bless!','room') })
+      .catch(function(e){ console.error('GEM claim lỗi:', e.code, e.message) });
   }
   function award(text){
     var now=Date.now(),t=text.trim().toLowerCase();
@@ -665,8 +666,8 @@ window.FIREBASE_CONFIG = {
       if(isBanned(a)){kick(a);return}
       if(mySess&&a.sess&&a.sess!==mySess){kickSess();return}   // nơi khác vừa đăng nhập cùng tài khoản
       if(!s.metadata.hasPendingWrites&&a.lastXp&&a.lastXp.toMillis){
-        var lx=a.lastXp.toMillis();
-        if(lx>0&&lx!==gemTried&&lx%GEM_MOD<GEM_MOD&&calc(a.total||0).l>=GEM_MIN_LV){gemTried=lx;claimGem(lx)}
+        var lx=Math.floor(a.lastXp.toMillis());
+        if(lx>0&&lx!==gemTried&&lx%GEM_MOD<GEM_MOD&&calc(a.total||0).l>=GEM_MIN_LV){gemTried=lx;claimGem(a.lastXp)}
       }
       var wasMuted=me.mutedUntil>Date.now();
       me.mutedUntil=tsMs(a.mutedUntil);me.muteReason=a.muteReason?String(a.muteReason):'';
