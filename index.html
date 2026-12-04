@@ -286,7 +286,7 @@ window.FIREBASE_CONFIG = {
   var me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};
   var others=[];
   var convs={room:[]},cur='room',unread={},uidCache={};
-  var started=false,unsubs=[];
+  var started=false,unsubs=[],sessionId=0,closed={};   // closed: {tên_người: mốc_giờ_đã_tắt_chat_riêng}
   var log=$('log'),usersEl=$('users'),tabs=$('tabs');
 
   function time(ts){var d=ts?new Date(ts):new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
@@ -367,7 +367,18 @@ window.FIREBASE_CONFIG = {
     var i=$('in');
     i.placeholder=c==='room'?'Nhập tin nhắn...':'Nhắn riêng cho '+c+'...';i.focus();
   }
-  function closeDm(c){delete convs[c];if(cur===c)go('room');else renderTabs()}
+  // Ghi nhớ các chat riêng đã tắt (lưu theo tài khoản, đăng nhập máy nào cũng áp dụng)
+  function saveClosed(){
+    var o={};
+    Object.keys(closed).sort(function(a,b){return closed[b]-closed[a]}).slice(0,50).forEach(function(k){o[k]=closed[k]});
+    closed=o;
+    if(me.uid)fs.doc('prefs/'+me.uid).set({closedDms:closed}).catch(function(err){console.error(err)});
+  }
+  function closeDm(c){
+    delete convs[c];delete unread[c];
+    closed[c]=Date.now();saveClosed();
+    if(cur===c)go('room');else renderTabs();
+  }
   function openDm(u){if(!convs[u.n])convs[u.n]=[];go(u.n)}
 
   /* ---- Danh sách người online + thanh XP ---- */
@@ -666,16 +677,23 @@ window.FIREBASE_CONFIG = {
     },function(err){console.error(err);sys('Không tải được tin nhắn ('+err.code+'). Kiểm tra Firestore Rules.','room')}));
 
     // 3) Tin nhắn riêng
+    var sid=++sessionId;
+    fs.doc('prefs/'+me.uid).get().then(function(s){
+      closed=(s.exists&&s.data().closedDms)||{};
+    },function(err){console.error(err);closed={}}).then(function(){
+    if(!started||sid!==sessionId)return;   // đã thoát trong lúc đang nạp
     unsubs.push(fs.collection('dms').where('pu','array-contains',me.uid).onSnapshot(function(s){
       var ch=pick(s);
       ch.add.forEach(function(x){
         var d=x.d,p=d.n===me.n?d.to:d.n;
+        if(d.t<=(closed[p]||0))return;   // cuộc trò chuyện này đã được tắt, chỉ tin MỚI hơn mới mở lại
         if(!convs[p])convs[p]=[];
         fromDoc(d,p,x.id);
       });
       if(f2){f2=false;unread={}}
       renderTabs();
     },function(err){console.error(err)}));
+    });
 
     // 4) Cảnh báo từ SMOD/admin gửi cho mình (chỉ hiện cảnh báo mới, nhớ mốc đã xem trong trình duyệt)
     var seenKey='warnSeen:'+me.uid;
@@ -699,7 +717,7 @@ window.FIREBASE_CONFIG = {
     unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];started=false;
     var p=presence(null);
     me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];
-    log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
+    log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};closed={};$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
     $('in').placeholder='Nhập tin nhắn...';
     return p;
   }
