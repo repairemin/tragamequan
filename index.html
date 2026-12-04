@@ -243,10 +243,10 @@ window.FIREBASE_CONFIG = {
 <script>
 (function(){
   /* ================= Cấu hình ================= */
-  var MAX_LEVEL = 10;
+  var MAX_LEVEL = 18;
   var XP_PER_MSG = 10;
-  var COOLDOWN_MS = 20000;        // phải >= 15s (rules phía server chặn dưới 15s)
-  var AVATAR_DIR = 'avatars/lvl'; // ảnh: avatars/lvl1.png ... avatars/lvl10.png
+  var COOLDOWN_MS = 60000;        
+  var AVATAR_DIR = 'avatars/lvl'; 
   var NAME_RE = /^[a-z0-9_]{3,20}$/;
   // Thông báo hệ thống hiện ở phòng chung mỗi khi có người đăng nhập
   var DEL_TEXT = '[Tin nhắn đã bị xóa]';   // phải giống hệt trong firestore.rules
