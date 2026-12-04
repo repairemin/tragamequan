@@ -311,7 +311,9 @@ window.FIREBASE_CONFIG = {
     var p=document.createElement('p');p.className='txt';
     var tg=tagEl(u.r);if(tg)p.appendChild(tg);
     p.appendChild(n);
-    p.appendChild(document.createTextNode(' '+(x.del&&x.by?x.text+' (bởi '+x.by+')':x.text)));
+    p.appendChild(document.createTextNode(' '));
+    if(x.tag){var tt=tagEl(x.tag);if(tt)p.appendChild(tt)}
+    p.appendChild(document.createTextNode(x.del&&x.by?x.text+' (bởi '+x.by+')':x.text));
     p.appendChild(t);
     b.appendChild(p);
     m.appendChild(box(u.l,u.r));m.appendChild(b);
@@ -333,7 +335,7 @@ window.FIREBASE_CONFIG = {
     c=c||'room';
     var list=(convs[c]=convs[c]||[]);
     if(meta&&meta.id&&list.some(function(x){return x.id===meta.id}))return;
-    var x={u:u,text:text,mine:mine,t:time(ts),c:c,id:meta&&meta.id,del:!!(meta&&meta.del),by:(meta&&meta.by)||''};
+    var x={u:u,text:text,mine:mine,t:time(ts),c:c,id:meta&&meta.id,del:!!(meta&&meta.del),by:(meta&&meta.by)||'',tag:(meta&&meta.tag)||''};
     list.push(x);
     if(c===cur)draw(x);else{unread[c]=(unread[c]||0)+1;renderTabs()}
   }
@@ -679,7 +681,7 @@ var onPeers=function(s){
     now[u.n]=1;
     // Admin/SMOD vừa vào phòng thì báo cho mọi người (tối đa 1 lần/phút mỗi người, tránh báo lặp khi rớt mạng)
     if(known&&!known[u.n]&&ROLE_NAME[u.r]&&Date.now()-(ann[u.n]||0)>60000){
-      ann[u.n]=Date.now();sys(ROLE_NAME[u.r]+' '+u.n+' đã đăng nhập.','room');
+      ann[u.n]=Date.now();add({n:'Hệ thống',l:me.l},'đã đăng nhập.',false,'room',undefined,{tag:u.r});
     }
   });
   known=now;
