@@ -78,7 +78,6 @@ aside h2{margin:0;padding:.7rem 1rem .3rem;font:700 .9rem "Pixelify Sans",monosp
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .tag.smod{color:#0a8a0a;border-color:#0a8a0a}}
 :root[data-theme="light"] .tag.smod{color:#0a8a0a;border-color:#0a8a0a}
 #users li .tag{margin:0 0 0 auto}
-#meName .tag{margin:0 0 0 .4rem}
 .you .row{flex-wrap:wrap}
 button[hidden]{display:none}
 .adm{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:1rem;background:rgba(0,0,0,.55)}
@@ -406,8 +405,7 @@ window.FIREBASE_CONFIG = {
     var c=calc(me.total);me.l=c.l;
     var meAv=$('meAv');avatar(me.l,meAv,me.r);
     if(pop){meAv.classList.remove('pop');void meAv.offsetWidth;meAv.classList.add('pop')}
-    var nm=$('meName');nm.textContent=me.n;
-    var tg=tagEl(me.r);if(tg)nm.appendChild(tg);
+    $('meName').textContent=me.n;
     var bar=$('bar'),xp=$('xp');
     if(me.l>=MAX_LEVEL){bar.style.width='100%';xp.textContent='Level '+me.l+' (tối đa)';return}
     var n=need(me.l);bar.style.width=Math.min(100,c.xp/n*100)+'%';
