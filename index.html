@@ -627,7 +627,8 @@ window.FIREBASE_CONFIG = {
       admMsg('Đã gửi cảnh báo cho '+n+'.',true);$('warnu').value='';$('warnr').value='';
     }).catch(admErr);
   });
-  $('warnx').addEventListener('click',function(){$('warn').hidden=true});
+    var pendingW=[];
+  $('warnx').addEventListener('click',function(){$('warn').hidden=true;pendingW.splice(0).forEach(function(id){fs.doc('warnings/'+id).delete().catch(noop)})});
   $('admb').addEventListener('click',function(){
     $('adm').hidden=false;admMsg('');refreshMutes();
     if(me.r==='admin'){refreshSmods();refreshBans();$('admu').focus()}else $('muteu').focus();
@@ -725,11 +726,11 @@ var onPeers=function(s){
       var seen=getSeen(),max=seen,list=[];
       s.docChanges().forEach(function(c){
         if(c.type!=='added')return;
-        var d=c.doc.data();if(d.t>seen)list.push(d);
+        var d=c.doc.data();d.id=c.doc.id;if(d.t>seen)list.push(d);
       });
       list.sort(byT).forEach(function(d){
         var t='⚠ Cảnh báo từ '+String(d.by)+': '+String(d.reason);
-        sys(t,'room');$('warnt').textContent=t;$('warn').hidden=false;
+        sys(t,'room');$('warnt').textContent=t;$('warn').hidden=false;pendingW.push(d.id);
         if(d.t>max)max=d.t;
       });
       if(max>seen)setSeen(max);
