@@ -15,7 +15,7 @@
 :root[data-theme="light"]{--bg:#ece7dc;--panel:#fbf8f1;--line:#cfc6b2;--ink:#2a2418;--dim:#6f6755;--amber:#a86d00;--me:#efe4c8;color-scheme:light}
 *,*::before,*::after{box-sizing:inherit}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 14rem;grid-template-rows:auto 1fr;max-width:70rem;margin:0 auto}
+.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 16rem;grid-template-rows:auto 1fr;max-width:70rem;margin:0 auto}
 header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;padding:.8rem 1rem;border-bottom:1px solid var(--line)}
 h1{margin:0;font:700 1.3rem "Pixelify Sans",monospace}
 .count{color:var(--dim);font-size:.85rem}
@@ -79,7 +79,6 @@ aside h2{margin:0;padding:.7rem 1rem .3rem;font:700 .9rem "Pixelify Sans",monosp
 :root[data-theme="light"] .tag.smod{color:#0a8a0a;border-color:#0a8a0a}
 #users li .tag{margin:0 0 0 auto}
 .you .row{flex-wrap:wrap}
-#admb{margin-left:auto}#admb:not([hidden])+#out{margin-left:.3rem}
 button[hidden]{display:none}
 .adm{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:1rem;background:rgba(0,0,0,.55)}
 .adm[hidden]{display:none}
@@ -96,7 +95,8 @@ button[hidden]{display:none}
 .admbox form.col{flex-direction:column;align-items:stretch;margin-bottom:.4rem}
 .admbox form.col input{flex:none}
 .admbox input[type=password]{min-width:0;padding:.6rem .7rem;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px}
-#pwb{margin:.6rem 0 0;font-size:.8rem;padding:.35rem .7rem}
+.you .acts{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.6rem}
+.you .acts .out{flex:1 1 auto;margin-left:0;padding:.3rem .45rem;font-size:.75rem;white-space:nowrap}
 .delmsg{flex:none;padding:0 .4rem;font-size:.8rem;line-height:1.3;color:var(--dim);background:none;border:1px solid var(--line)}
 .delmsg:hover{color:#ff8a6b;border-color:#ff8a6b}
 .m.del .txt{color:var(--dim);font-style:italic}
@@ -135,10 +135,10 @@ button[hidden]{display:none}
     <h2>Trong phòng</h2>
     <ul id="users"></ul>
     <div class="you">
-      <div class="row"><span class="av" id="meAv"></span><b id="meName" style="font-family:'Pixelify Sans',monospace"></b><button type="button" class="out" id="admb" hidden>Quản trị</button><button type="button" class="out" id="out">Thoát</button></div>
+      <div class="row"><span class="av" id="meAv"></span><b id="meName" style="font-family:'Pixelify Sans',monospace"></b></div>
+      <div class="acts"><button type="button" class="out" id="pwb">Đổi mật khẩu</button><button type="button" class="out" id="admb" hidden>Quản trị</button><button type="button" class="out" id="out">Thoát</button></div>
       <div class="bar"><i id="bar"></i></div>
       <p class="xp" id="xp"></p>
-      <button type="button" class="out" id="pwb">Đổi mật khẩu</button>
     </div>
   </aside>
 </div>
