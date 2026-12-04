@@ -718,7 +718,7 @@ var onPeers=function(s){
     },function(err){console.error(err)}));
     });
 
-    // 4) Cảnh báo từ SMOD/admin gửi cho mình (chỉ hiện cảnh báo mới, nhớ mốc đã xem trong trình duyệt)
+    
     var seenKey='warnSeen:'+me.uid;
     function getSeen(){try{return parseInt(localStorage.getItem(seenKey),10)||0}catch(e){return 0}}
     function setSeen(v){try{localStorage.setItem(seenKey,String(v))}catch(e){}}
@@ -735,7 +735,7 @@ var onPeers=function(s){
         $('warn').hidden=false;pendingW.push(d.id);
         if(d.t>max)max=d.t;
       });
-      if(max>seen)setSeen(max);
+    
     },function(err){console.error(err)}));
   }
   function stopRoom(){
