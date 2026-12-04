@@ -666,15 +666,25 @@ window.FIREBASE_CONFIG = {
     var onConn=function(s){if(s.val()===true)presence(me2p())};
     connRef.on('value',onConn);unsubs.push(function(){connRef.off('value',onConn)});
     var pRef=rtdb.ref('presence');
-    var onPeers=function(s){
-      var v=s.val()||{},seen={};others=[];
-      Object.keys(v).forEach(function(k){
-        var p=v[k];
-        if(k===me.uid||!p||!NAME_RE.test(String(p.n))||seen[p.n])return;
-        seen[p.n]=1;others.push({n:p.n,l:safeLv(p.l),r:safeRole(p.r)});
-      });
-      renderUsers();
-    };
+    var known=null,ann={};   // known: ai đã online ở lần trước (null = lần đầu, không báo)
+var onPeers=function(s){
+  var v=s.val()||{},seen={};others=[];
+  Object.keys(v).forEach(function(k){
+    var p=v[k];
+    if(k===me.uid||!p||!NAME_RE.test(String(p.n))||seen[p.n])return;
+    seen[p.n]=1;others.push({n:p.n,l:safeLv(p.l),r:safeRole(p.r)});
+  });
+  var now={};
+  others.forEach(function(u){
+    now[u.n]=1;
+    // Admin/SMOD vừa vào phòng thì báo cho mọi người (tối đa 1 lần/phút mỗi người, tránh báo lặp khi rớt mạng)
+    if(known&&!known[u.n]&&ROLE_NAME[u.r]&&Date.now()-(ann[u.n]||0)>60000){
+      ann[u.n]=Date.now();sys(ROLE_NAME[u.r]+' '+u.n+' đã đăng nhập.','room');
+    }
+  });
+  known=now;
+  renderUsers();
+};
     pRef.on('value',onPeers,function(err){console.error(err)});
     unsubs.push(function(){pRef.off('value',onPeers)});
 
