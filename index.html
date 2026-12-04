@@ -622,7 +622,7 @@ window.FIREBASE_CONFIG = {
     if(!r)return admMsg('Nhập lý do cảnh báo.');
     if(n===me.n)return admMsg('Không tự cảnh báo chính mình được.');
     getUid(n).then(function(uid){
-      return fs.collection('warnings').add({to:uid,by:me.n,reason:r,t:Date.now()});
+    return fs.collection('warnings').add({to:uid,by:me.n,r:me.r,reason:r,t:Date.now()});
     },function(){throw new Error('Không tìm thấy tài khoản "'+n+'".')}).then(function(){
       admMsg('Đã gửi cảnh báo cho '+n+'.',true);$('warnu').value='';$('warnr').value='';
     }).catch(admErr);
@@ -729,8 +729,10 @@ var onPeers=function(s){
         var d=c.doc.data();d.id=c.doc.id;if(d.t>seen)list.push(d);
       });
       list.sort(byT).forEach(function(d){
-        var t='⚠ Cảnh báo từ '+String(d.by)+': '+String(d.reason);
-        sys(t,'room');$('warnt').textContent=t;$('warn').hidden=false;pendingW.push(d.id);
+      var rl=safeRole(d.r),w=$('warnt'),tg=tagEl(rl);
+        add({n:'Hệ thống',l:me.l},(tg?'':String(d.by)+' ')+'cảnh báo bạn: '+String(d.reason),false,'room',undefined,{tag:rl});
+        w.textContent='Cảnh báo từ ';w.appendChild(tg||document.createTextNode(String(d.by)));w.appendChild(document.createTextNode(': '+String(d.reason)));
+        $('warn').hidden=false;pendingW.push(d.id);
         if(d.t>max)max=d.t;
       });
       if(max>seen)setSeen(max);
