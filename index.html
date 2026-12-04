@@ -142,6 +142,7 @@ button[hidden]{display:none}
       <div class="acts"><button type="button" class="out" id="pwb">Đổi mật khẩu</button><button type="button" class="out" id="admb" hidden>Quản trị</button><button type="button" class="out" id="out">Thoát</button></div>
       <div class="bar"><i id="bar"></i></div>
       <p class="xp" id="xp"></p>
+      <p class="xp" id="gems"></p>
     </div>
   </aside>
 </div>
@@ -436,6 +437,13 @@ window.FIREBASE_CONFIG = {
       me.total=s.data().total||0;renderMe(false);renderUsers();presence(me2p());
     }).catch(noop);
   }
+    var GEM_MOD = 2000, GEM_MIN_LV = 1, gemTried = 0;
+  function claimGem(ms){
+    fs.doc('gems/'+me.uid+'_'+ms).set({
+      uid: me.uid, type: 'bless',
+      x: firebase.firestore.Timestamp.fromMillis(ms)
+    }).then(function(){ sys('Bạn nhặt được Ngọc Bless!','room') }).catch(noop);
+  }
   function award(text){
     var now=Date.now(),t=text.trim().toLowerCase();
     var ok=t.length>=3&&t!==me.lastTxt&&now-me.last>=COOLDOWN_MS&&me.l<MAX_LEVEL;
@@ -656,6 +664,10 @@ window.FIREBASE_CONFIG = {
       var a=s.data();
       if(isBanned(a)){kick(a);return}
       if(mySess&&a.sess&&a.sess!==mySess){kickSess();return}   // nơi khác vừa đăng nhập cùng tài khoản
+      if(!s.metadata.hasPendingWrites&&a.lastXp&&a.lastXp.toMillis){
+        var lx=a.lastXp.toMillis();
+        if(lx>0&&lx!==gemTried&&lx%GEM_MOD<GEM_MOD&&calc(a.total||0).l>=GEM_MIN_LV){gemTried=lx;claimGem(lx)}
+      }
       var wasMuted=me.mutedUntil>Date.now();
       me.mutedUntil=tsMs(a.mutedUntil);me.muteReason=a.muteReason?String(a.muteReason):'';
       var nowMuted=me.mutedUntil>Date.now();
@@ -667,6 +679,11 @@ window.FIREBASE_CONFIG = {
       sys(rr==='user'?'Bạn không còn chức vụ đặc biệt.':'Bạn được cấp chức vụ '+ROLE_NAME[rr]+'.','room');
     },function(err){console.error(err)}));
 
+    // 0b) Đếm ngọc trong kho
+    gemTried=0;
+    unsubs.push(fs.collection('gems').where('uid','==',me.uid).onSnapshot(function(q){
+      $('gems').textContent=q.size?'Ngọc Bless: '+q.size:'';
+    },noop));
     // 1) Presence
     var connRef=rtdb.ref('.info/connected');
     var onConn=function(s){if(s.val()===true)presence(me2p())};
@@ -747,6 +764,7 @@ var onPeers=function(s){
     me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];
     log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};closed={};$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
     $('in').placeholder='Nhập tin nhắn...';
+    $('gems').textContent='';
     return p;
   }
 
