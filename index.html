@@ -27,6 +27,8 @@ h1{margin:0;font:700 1.3rem "Pixelify Sans",monospace}
 .name{font:700 .9rem "Pixelify Sans",monospace;color:var(--amber)}
 .t{color:var(--dim);font-size:.72rem;margin-left:.5rem}
 .txt{margin:0;overflow-wrap:anywhere}
+.sysb{font-weight:700}
+.sysb .t{font-weight:400}
 .av{flex:none;display:block;line-height:0}
 .av img{display:block;height:1rem;width:auto;image-rendering:pixelated}
 form{display:flex;gap:.5rem;padding:.7rem 1rem;border-top:1px solid var(--line)}
@@ -308,7 +310,7 @@ window.FIREBASE_CONFIG = {
     var b=document.createElement('div');b.className='body';
     var n=document.createElement('span');n.className='name';n.textContent=u.n+':';
     var t=document.createElement('span');t.className='t';t.textContent=x.t;
-    var p=document.createElement('p');p.className='txt';
+    var p=document.createElement('p');p.className='txt'+(u.n==='Hệ thống'?' sysb':'');
     var tg=tagEl(u.r);if(tg)p.appendChild(tg);
     p.appendChild(n);
     p.appendChild(document.createTextNode(' '));
