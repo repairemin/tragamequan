@@ -254,7 +254,7 @@ window.FIREBASE_CONFIG = {
   var SAME_WINDOW_MS = 60000;  // gửi lại đúng tin vừa gửi trong 60 giây sẽ bị chặn
   var RULES_TEXT = 'Nghiêm cấm sử dụng ngôn từ khiêu khích, chia rẽ, tuyên truyền, chống phá Nhà nước CHXHCN Việt Nam. Nghiêm cấm tuyên truyền các nội dung bị Nhà nước cấm, cũng như các nội dung đi ngược với thuần phong mỹ tục!!!';
 
-  function need(lv){return 560*lv*lv}   
+  function need(lv){return 1986*lv*lv}   
   function calc(total){var l=1,x=total;while(l<MAX_LEVEL&&x>=need(l)){x-=need(l);l++}return {l:l,xp:x}}
   function safeLv(v){v=parseInt(v,10);return v>=1&&v<=MAX_LEVEL?v:1}
   var noop=function(){};
