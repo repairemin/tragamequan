@@ -74,7 +74,9 @@ aside h2{margin:0;padding:.7rem 1rem .3rem;font:700 .9rem "Pixelify Sans",monosp
 .amsg{min-height:1.2em;margin:.2rem 0 0;font-size:.82rem;color:#ff8a6b}
 .amsg.ok{color:#7fcf8a}
 .tag{margin-right:.35rem;padding:0 .3rem;border:1px solid var(--amber);color:var(--amber);font:700 .62rem "Pixelify Sans",monospace;border-radius:2px;vertical-align:1px;flex:none}
-.tag.admin{color:#ff8a6b;border-color:#ff8a6b}.tag.smod{color:#6bb7ff;border-color:#6bb7ff}
+.tag.admin{color:#ff8a6b;border-color:#ff8a6b}.tag.smod{color:#10f210;border-color:#10f210}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .tag.smod{color:#0a8a0a;border-color:#0a8a0a}}
+:root[data-theme="light"] .tag.smod{color:#0a8a0a;border-color:#0a8a0a}
 #users li .tag{margin:0 0 0 auto}
 .you .row{flex-wrap:wrap}
 #admb{margin-left:auto}#admb:not([hidden])+#out{margin-left:.3rem}
@@ -93,6 +95,15 @@ button[hidden]{display:none}
 .admbox select{padding:.6rem .7rem;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px}
 .admbox form.col{flex-direction:column;align-items:stretch;margin-bottom:.4rem}
 .admbox form.col input{flex:none}
+.delmsg{flex:none;padding:0 .4rem;font-size:.8rem;line-height:1.3;color:var(--dim);background:none;border:1px solid var(--line)}
+.delmsg:hover{color:#ff8a6b;border-color:#ff8a6b}
+.m.del .txt{color:var(--dim);font-style:italic}
+.hint{padding:.3rem 1rem 0;color:#ff8a6b;font-size:.82rem}
+.hint:empty{display:none}
+.warnbar{display:flex;gap:.7rem;align-items:center;padding:.6rem 1rem;background:rgba(255,138,107,.16);border-bottom:2px solid #ff8a6b}
+.warnbar[hidden]{display:none}
+.warnbar span{flex:1;min-width:0;overflow-wrap:anywhere}
+.warnbar button{padding:.3rem .8rem;font-size:.8rem}
 </style>
 </head>
 <body>
@@ -112,8 +123,10 @@ button[hidden]{display:none}
 <div class="app" id="room" hidden>
   <header><h1>Phòng chung</h1><span class="count" id="count"></span></header>
   <section class="chat">
+    <div class="warnbar" id="warn" role="alert" hidden><span id="warnt"></span><button type="button" id="warnx">Đã hiểu</button></div>
     <div id="tabs" class="tabs"></div>
     <div id="log" role="log" aria-live="polite"></div>
+    <div class="hint" id="hint" role="status"></div>
     <form id="f" autocomplete="off"><input type="text" id="in" maxlength="200" placeholder="Nhập tin nhắn..." aria-label="Tin nhắn"><button type="submit">Gửi</button></form>
   </section>
   <aside>
@@ -128,30 +141,57 @@ button[hidden]{display:none}
 </div>
 <div class="adm" id="adm" hidden>
   <div class="admbox" role="dialog" aria-label="Quản trị">
-    <h2>Quản trị</h2>
+    <h2 id="admt">Quản trị</h2>
     <div class="admbody">
       <p class="amsg" id="admm" role="alert"></p>
 
-      <h3>Thăng SMOD</h3>
-      <form id="admf" autocomplete="off"><input type="text" id="admu" maxlength="20" placeholder="Tên tài khoản" aria-label="Tên tài khoản cần thăng SMOD"><button type="submit">Thăng</button></form>
-      <h3>SMOD hiện tại</h3>
-      <ul id="smods"></ul>
+      <div id="admonly" hidden>
+        <h3>Thăng SMOD</h3>
+        <form id="admf" autocomplete="off"><input type="text" id="admu" maxlength="20" placeholder="Tên tài khoản" aria-label="Tên tài khoản cần thăng SMOD"><button type="submit">Thăng</button></form>
+        <h3>SMOD hiện tại</h3>
+        <ul id="smods"></ul>
 
-      <h3>Khóa tài khoản (BAN)</h3>
-      <form id="banf" class="col" autocomplete="off">
-        <input type="text" id="banu" maxlength="20" placeholder="Tên tài khoản cần ban" aria-label="Tên tài khoản cần ban">
-        <select id="band" aria-label="Thời gian ban">
-          <option value="3600000">1 giờ</option>
-          <option value="86400000" selected>1 ngày</option>
-          <option value="604800000">7 ngày</option>
-          <option value="2592000000">30 ngày</option>
-          <option value="perm">Vĩnh viễn</option>
+        <h3>Khóa tài khoản (BAN)</h3>
+        <form id="banf" class="col" autocomplete="off">
+          <input type="text" id="banu" maxlength="20" placeholder="Tên tài khoản cần ban" aria-label="Tên tài khoản cần ban">
+          <select id="band" aria-label="Thời gian ban">
+            <option value="3600000">1 giờ</option>
+            <option value="86400000" selected>1 ngày</option>
+            <option value="604800000">7 ngày</option>
+            <option value="2592000000">30 ngày</option>
+            <option value="perm">Vĩnh viễn</option>
+          </select>
+          <input type="text" id="banr" maxlength="100" placeholder="Lý do (không bắt buộc)" aria-label="Lý do ban">
+          <button type="submit">Ban</button>
+        </form>
+        <h3>Đang bị ban</h3>
+        <ul id="bans"></ul>
+      </div>
+
+      <h3>Mute (cấm chat tạm thời)</h3>
+      <form id="mutef" class="col" autocomplete="off">
+        <input type="text" id="muteu" maxlength="20" placeholder="Tên tài khoản cần mute" aria-label="Tên tài khoản cần mute">
+        <select id="mutet" aria-label="Thời gian mute">
+          <option value="300000">5 phút</option>
+          <option value="900000">15 phút</option>
+          <option value="3600000" selected>1 giờ</option>
+          <option value="21600000">6 giờ</option>
+          <option value="86400000">24 giờ</option>
+          <option value="604800000" class="adminopt">7 ngày</option>
+          <option value="perm" class="adminopt">Vĩnh viễn</option>
         </select>
-        <input type="text" id="banr" maxlength="100" placeholder="Lý do (không bắt buộc)" aria-label="Lý do ban">
-        <button type="submit">Ban</button>
+        <input type="text" id="muter" maxlength="100" placeholder="Lý do (không bắt buộc)" aria-label="Lý do mute">
+        <button type="submit">Mute</button>
       </form>
-      <h3>Đang bị ban</h3>
-      <ul id="bans"></ul>
+      <h3>Đang bị mute</h3>
+      <ul id="mutes"></ul>
+
+      <h3>Cảnh báo</h3>
+      <form id="warnf" class="col" autocomplete="off">
+        <input type="text" id="warnu" maxlength="20" placeholder="Tên tài khoản cần cảnh báo" aria-label="Tên tài khoản cần cảnh báo">
+        <input type="text" id="warnr" maxlength="100" placeholder="Lý do cảnh báo" aria-label="Lý do cảnh báo">
+        <button type="submit">Gửi cảnh báo</button>
+      </form>
 
       <button type="button" class="out" id="admx" style="margin-left:0">Đóng</button>
     </div>
@@ -176,12 +216,15 @@ window.FIREBASE_CONFIG = {
 <script>
 (function(){
   /* ================= Cấu hình ================= */
-  var MAX_LEVEL = 18;
+  var MAX_LEVEL = 10;
   var XP_PER_MSG = 10;
   var COOLDOWN_MS = 20000;        // phải >= 15s (rules phía server chặn dưới 15s)
   var AVATAR_DIR = 'avatars/lvl'; // ảnh: avatars/lvl1.png ... avatars/lvl10.png
   var NAME_RE = /^[a-z0-9_]{3,20}$/;
   // Thông báo hệ thống hiện ở phòng chung mỗi khi có người đăng nhập
+  var DEL_TEXT = '[Tin nhắn đã bị xóa]';   // phải giống hệt trong firestore.rules
+  var MIN_GAP_MS = 2000;       // khoảng cách tối thiểu giữa 2 tin (server chặn dưới 1 giây)
+  var SAME_WINDOW_MS = 60000;  // gửi lại đúng tin vừa gửi trong 60 giây sẽ bị chặn
   var RULES_TEXT = 'Nghiêm cấm sử dụng ngôn từ khiêu khích, chia rẽ, tuyên truyền, chống phá Nhà nước CHXHCN Việt Nam. Nghiêm cấm tuyên truyền các nội dung bị Nhà nước cấm, cũng như các nội dung đi ngược với thuần phong mỹ tục!!!';
 
   function need(lv){return Math.round(30*Math.pow(lv,1.5))}   // XP cần để lên level kế tiếp
@@ -204,7 +247,7 @@ window.FIREBASE_CONFIG = {
   var ROLE_NAME={admin:'ADMIN',smod:'SMOD'};
   function safeRole(v){return v==='admin'||v==='smod'?v:'user'}
   function placeholder(lv,role){
-    var c=role==='admin'?'#c0392b':role==='smod'?'#2e86c1':COLORS[(lv-1)%COLORS.length];
+    var c=role==='admin'?'#c0392b':role==='smod'?'#10f210':COLORS[(lv-1)%COLORS.length];
     var t=role==='admin'?'A':role==='smod'?'S':lv;
     return 'data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 12 12'><rect x='2' y='2' width='12' height='12' fill='"+c+"'/><rect x='2' y='2' width='12' height='3' fill='#fff' fill-opacity='.25'/><text x='8' y='13' font-size='8' font-family='monospace' font-weight='700' text-anchor='middle' fill='#1a1408'>"+t+"</text></svg>");
   }
@@ -222,30 +265,70 @@ window.FIREBASE_CONFIG = {
   }
 
   /* ================= Trạng thái ================= */
-  var me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:''};
+  var me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};
   var others=[];
   var convs={room:[]},cur='room',unread={},uidCache={};
   var started=false,unsubs=[];
   var log=$('log'),usersEl=$('users'),tabs=$('tabs');
 
   function time(ts){var d=ts?new Date(ts):new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
-  function draw(u,text,mine,tm){
-    var m=document.createElement('div');m.className='m'+(mine?' me':'');
+  function canDel(x){
+    return x.c==='room'&&x.id&&!x.del&&(me.r==='admin'||(me.r==='smod'&&x.u.r==='user'));
+  }
+  function draw(x){
+    var u=x.u;
+    var m=document.createElement('div');m.className='m'+(x.mine?' me':'')+(x.del?' del':'');
     var b=document.createElement('div');b.className='body';
     var n=document.createElement('span');n.className='name';n.textContent=u.n+':';
-    var t=document.createElement('span');t.className='t';t.textContent=tm||time();
+    var t=document.createElement('span');t.className='t';t.textContent=x.t;
     var p=document.createElement('p');p.className='txt';
-    var tg=tagEl(u.r);if(tg)p.appendChild(tg);p.appendChild(n);p.appendChild(document.createTextNode(' '+text));p.appendChild(t);
+    var tg=tagEl(u.r);if(tg)p.appendChild(tg);
+    p.appendChild(n);
+    p.appendChild(document.createTextNode(' '+(x.del&&x.by?x.text+' (bởi '+x.by+')':x.text)));
+    p.appendChild(t);
     b.appendChild(p);
-    m.appendChild(box(u.l,u.r));m.appendChild(b);log.appendChild(m);
+    m.appendChild(box(u.l,u.r));m.appendChild(b);
+    if(canDel(x)){
+      var d=document.createElement('button');d.type='button';d.className='delmsg';d.textContent='×';
+      d.title='Xóa tin nhắn';d.setAttribute('aria-label','Xóa tin nhắn của '+u.n);
+      d.onclick=function(){delMsg(x)};
+      m.appendChild(d);
+    }
+    log.appendChild(m);
     log.scrollTop=log.scrollHeight;
   }
-  function add(u,text,mine,c,ts){
+  function redraw(){
+    var top=log.scrollTop;
+    log.textContent='';(convs[cur]||[]).forEach(function(x){draw(x)});
+    log.scrollTop=top;
+  }
+  function add(u,text,mine,c,ts,meta){
     c=c||'room';
-    (convs[c]=convs[c]||[]).push({u:u,text:text,mine:mine,t:time(ts)});
-    if(c===cur)draw(u,text,mine);else{unread[c]=(unread[c]||0)+1;renderTabs()}
+    var list=(convs[c]=convs[c]||[]);
+    if(meta&&meta.id&&list.some(function(x){return x.id===meta.id}))return;
+    var x={u:u,text:text,mine:mine,t:time(ts),c:c,id:meta&&meta.id,del:!!(meta&&meta.del),by:(meta&&meta.by)||''};
+    list.push(x);
+    if(c===cur)draw(x);else{unread[c]=(unread[c]||0)+1;renderTabs()}
+  }
+  function updateMsg(c,id,d){
+    var list=convs[c]||[];
+    for(var i=0;i<list.length;i++)if(list[i].id===id){
+      if(d.del&&!list[i].del){list[i].del=true;list[i].text=String(d.text);list[i].by=d.delBy?String(d.delBy):'';if(c===cur)redraw()}
+      return;
+    }
+  }
+  function removeMsg(c,id){
+    if(!convs[c])return;
+    convs[c]=convs[c].filter(function(x){return x.id!==id});
+    if(c===cur)redraw();
   }
   function sys(text,c){add({n:'Hệ thống',l:me.l},text,false,c||cur)}
+  var hintTimer=0;
+  function hint(t){
+    var h=$('hint');h.textContent=t;
+    clearTimeout(hintTimer);hintTimer=setTimeout(function(){h.textContent=''},4500);
+    return false;
+  }
 
   /* ---- Tab chat riêng ---- */
   function renderTabs(){
@@ -261,7 +344,7 @@ window.FIREBASE_CONFIG = {
   }
   function go(c){
     cur=c;unread[c]=0;log.textContent='';
-    convs[c].forEach(function(x){draw(x.u,x.text,x.mine,x.t)});
+    convs[c].forEach(function(x){draw(x)});
     renderTabs();
     var i=$('in');
     i.placeholder=c==='room'?'Nhập tin nhắn...':'Nhắn riêng cho '+c+'...';i.focus();
@@ -328,9 +411,6 @@ window.FIREBASE_CONFIG = {
   }
 
   /* ================= Gửi / nhận tin nhắn – Firestore ================= */
-  function send(col,data,conv){
-    return fs.collection(col).add(data).catch(function(err){console.error(err);sys('Không gửi được tin nhắn. Thử lại sau.',conv)});
-  }
   function getUid(name){
     if(uidCache[name])return Promise.resolve(uidCache[name]);
     return fs.doc('usernames/'+name).get().then(function(s){
@@ -338,34 +418,78 @@ window.FIREBASE_CONFIG = {
       return (uidCache[name]=s.data().uid);
     });
   }
+  // Mỗi tin = 1 batch gồm: tin nhắn + bản ghi limits/{uid}. Rules dùng limits để chặn spam
+  // (khoảng cách tối thiểu, lặp lại đúng tin vừa gửi) và để kiểm tra mute.
+  function writeMsg(col,data,conv){
+    var ref=fs.collection(col).doc(),b=fs.batch();
+    b.set(ref,data);
+    b.set(fs.doc('limits/'+me.uid),{lastMsgAt:firebase.firestore.FieldValue.serverTimestamp(),lastText:data.text});
+    return b.commit().catch(function(err){
+      console.error(err);
+      removeMsg(conv,ref.id);
+      hint(err&&err.code==='permission-denied'?'Tin nhắn bị từ chối (đang bị mute/ban, gửi quá nhanh hoặc lặp lại tin vừa gửi).':'Không gửi được tin nhắn. Thử lại sau.');
+    });
+  }
   function sendDm(peer,text){
     getUid(peer).then(function(pu){
-      return fs.collection('dms').add({pu:[me.uid,pu],n:me.n,to:peer,l:me.l,r:me.r,text:text,t:Date.now()});
-    }).catch(function(err){console.error(err);sys('Không gửi được tin nhắn riêng cho '+peer+'.',peer)});
+      return writeMsg('dms',{pu:[me.uid,pu],n:me.n,to:peer,l:me.l,r:me.r,text:text,t:Date.now()},peer);
+    }).catch(function(err){console.error(err);hint('Không gửi được tin nhắn riêng cho '+peer+'.')});
   }
-  function fromDoc(d,peer){add({n:String(d.n),l:safeLv(d.l),r:safeRole(d.r)},String(d.text),d.n===me.n,peer,d.t)}
+  function delMsg(x){
+    fs.doc('room_msgs/'+x.id).update({text:DEL_TEXT,del:true,delBy:me.n}).catch(function(err){
+      console.error(err);hint('Không xóa được tin nhắn này (SMOD chỉ xóa được tin của thành viên thường).');
+    });
+  }
+  function fromDoc(d,peer,id){
+    add({n:String(d.n),l:safeLv(d.l),r:safeRole(d.r)},String(d.text),d.n===me.n,peer,d.t,{id:id,del:!!d.del,by:d.delBy?String(d.delBy):''});
+  }
   function byT(a,b){return a.t-b.t}
-  function pick(s,first){
-    return (first?s.docs.map(function(d){return d.data()}):s.docChanges().filter(function(c){return c.type==='added'}).map(function(c){return c.doc.data()})).sort(byT);
+  function pick(s){
+    var a=[],m=[];
+    s.docChanges().forEach(function(c){
+      var o={id:c.doc.id,d:c.doc.data()};
+      if(c.type==='added')a.push(o);else if(c.type==='modified')m.push(o);
+    });
+    a.sort(function(x,y){return x.d.t-y.d.t});
+    return {add:a,mod:m};
+  }
+
+  function norm(t){return t.trim().toLowerCase().replace(/\s+/g,' ')}
+  function canSend(v){
+    var now=Date.now();
+    if(me.mutedUntil>now)return hint('Bạn đang bị mute '+banWhen(me.mutedUntil)+(me.muteReason?'. Lý do: '+me.muteReason:'')+'.');
+    if(now-me.lastSend<MIN_GAP_MS)return hint('Bạn gửi nhanh quá, chậm lại một chút.');
+    if(norm(v)===me.lastSendText&&now-me.lastSend<SAME_WINDOW_MS)
+      return hint('Tin này giống tin bạn vừa gửi. Hãy nói điều khác hoặc đợi '+Math.ceil((SAME_WINDOW_MS-(now-me.lastSend))/1000)+' giây.');
+    return true;
   }
 
   $('f').addEventListener('submit',function(e){
     e.preventDefault();
     var i=$('in'),v=i.value.trim();
     if(!v)return;
-    i.value='';
+    if(!canSend(v))return;            // bị chặn thì giữ nguyên nội dung trong ô nhập
+    i.value='';$('hint').textContent='';
+    me.lastSend=Date.now();me.lastSendText=norm(v);
     if(cur!=='room'){sendDm(cur,v);return}
-    send('room_msgs',{n:me.n,l:me.l,r:me.r,text:v,t:Date.now()},'room');   // gửi tin trước, cộng XP sau (đúng thứ tự cho rules)
+    writeMsg('room_msgs',{n:me.n,l:me.l,r:me.r,text:v,t:Date.now()},'room');   // gửi tin trước, cộng XP sau (đúng thứ tự cho rules)
     var up=award(v);
     if(up)sys('Bạn đã lên level '+me.l+'.','room');
   });
 
   /* ================= Quản trị (chỉ admin) ================= */
-  function adminUi(){var on=me.r==='admin';$('admb').hidden=!on;if(!on)$('adm').hidden=true}
+  function adminUi(){
+    var isA=me.r==='admin',staff=isA||me.r==='smod';
+    $('admb').hidden=!staff;$('admb').textContent=isA?'Quản trị':'Kiểm duyệt';
+    $('admt').textContent=isA?'Quản trị':'Kiểm duyệt (SMOD)';
+    $('admonly').hidden=!isA;
+    [].forEach.call(document.querySelectorAll('#mutet .adminopt'),function(o){o.hidden=!isA;o.disabled=!isA});
+    if(!staff)$('adm').hidden=true;
+  }
   function admMsg(t,ok){var e=$('admm');e.textContent=t;e.className='amsg'+(ok?' ok':'')}
   function admErr(e){
     console.error(e);
-    admMsg(e&&e.code==='permission-denied'?'Không có quyền đổi tài khoản này (admin thì không đổi được).':((e&&e.message)||'Có lỗi, thử lại sau.'));
+    admMsg(e&&e.code==='permission-denied'?'Không có quyền với tài khoản này (admin không bị tác động; SMOD chỉ xử lý thành viên thường, mute tối đa 24 giờ).':((e&&e.message)||'Có lỗi, thử lại sau.'));
   }
   function setRole(name,role){
     if(name===me.n)return Promise.reject(new Error('Không đổi được chức vụ của chính mình.'));
@@ -419,7 +543,55 @@ window.FIREBASE_CONFIG = {
       admMsg('Đã ban '+n+' '+banWhen(ms)+'.',true);$('banu').value='';$('banr').value='';
     }).catch(admErr);
   });
-  $('admb').addEventListener('click',function(){$('adm').hidden=false;admMsg('');refreshSmods();refreshBans();$('admu').focus()});
+  function setMute(name,ms,reason){
+    if(name===me.n)return Promise.reject(new Error('Không tự mute chính mình được.'));
+    return getUid(name).then(function(uid){
+      return fs.doc('accounts/'+uid).update({mutedUntil:firebase.firestore.Timestamp.fromMillis(ms),muteReason:reason||''});
+    },function(){throw new Error('Không tìm thấy tài khoản "'+name+'".')}).then(refreshMutes);
+  }
+  function refreshMutes(){
+    var ul=$('mutes');
+    return fs.collection('accounts').where('mutedUntil','>',firebase.firestore.Timestamp.now()).get().then(function(s){
+      ul.textContent='';
+      if(s.empty){var li=document.createElement('li');li.className='none';li.textContent='Không có ai bị mute.';ul.appendChild(li);return}
+      s.forEach(function(d){
+        var a=d.data(),n=String(a.username);
+        var li=document.createElement('li');
+        var sp=document.createElement('span');sp.textContent=n+' ('+banWhen(tsMs(a.mutedUntil))+')';
+        if(a.muteReason)sp.title='Lý do: '+a.muteReason;
+        var b=document.createElement('button');b.type='button';b.className='out';b.textContent='Gỡ mute';
+        b.onclick=function(){setMute(n,0,'').then(function(){admMsg('Đã gỡ mute '+n+'.',true)}).catch(admErr)};
+        li.appendChild(sp);li.appendChild(b);ul.appendChild(li);
+      });
+    }).catch(function(err){console.error(err)});
+  }
+  $('mutef').addEventListener('submit',function(e){
+    e.preventDefault();
+    var n=$('muteu').value.trim(),d=$('mutet').value;
+    if(!NAME_RE.test(n))return admMsg('Nhập đúng tên tài khoản cần mute.');
+    if(d==='perm'&&me.r!=='admin')return admMsg('SMOD chỉ mute tối đa 24 giờ.');
+    var ms=d==='perm'?PERM_AT:Date.now()+parseInt(d,10);
+    setMute(n,ms,$('muter').value.trim().slice(0,100)).then(function(){
+      admMsg('Đã mute '+n+' '+banWhen(ms)+'.',true);$('muteu').value='';$('muter').value='';
+    }).catch(admErr);
+  });
+  $('warnf').addEventListener('submit',function(e){
+    e.preventDefault();
+    var n=$('warnu').value.trim(),r=$('warnr').value.trim().slice(0,100);
+    if(!NAME_RE.test(n))return admMsg('Nhập đúng tên tài khoản cần cảnh báo.');
+    if(!r)return admMsg('Nhập lý do cảnh báo.');
+    if(n===me.n)return admMsg('Không tự cảnh báo chính mình được.');
+    getUid(n).then(function(uid){
+      return fs.collection('warnings').add({to:uid,by:me.n,reason:r,t:Date.now()});
+    },function(){throw new Error('Không tìm thấy tài khoản "'+n+'".')}).then(function(){
+      admMsg('Đã gửi cảnh báo cho '+n+'.',true);$('warnu').value='';$('warnr').value='';
+    }).catch(admErr);
+  });
+  $('warnx').addEventListener('click',function(){$('warn').hidden=true});
+  $('admb').addEventListener('click',function(){
+    $('adm').hidden=false;admMsg('');refreshMutes();
+    if(me.r==='admin'){refreshSmods();refreshBans();$('admu').focus()}else $('muteu').focus();
+  });
   $('admx').addEventListener('click',function(){$('adm').hidden=true});
   $('admf').addEventListener('submit',function(e){
     e.preventDefault();
@@ -437,10 +609,16 @@ window.FIREBASE_CONFIG = {
     // 0) Theo dõi hồ sơ của mình: admin đổi chức vụ thì cập nhật ngay
     unsubs.push(fs.doc('accounts/'+me.uid).onSnapshot(function(s){
       if(!s.exists)return;
-      if(isBanned(s.data())){kick(s.data());return}
-      var rr=safeRole(s.data().role);
+      var a=s.data();
+      if(isBanned(a)){kick(a);return}
+      var wasMuted=me.mutedUntil>Date.now();
+      me.mutedUntil=tsMs(a.mutedUntil);me.muteReason=a.muteReason?String(a.muteReason):'';
+      var nowMuted=me.mutedUntil>Date.now();
+      if(nowMuted&&!wasMuted)sys('Bạn bị mute '+banWhen(me.mutedUntil)+(me.muteReason?'. Lý do: '+me.muteReason:'.')+' Bạn không gửi được tin nhắn trong thời gian này.','room');
+      else if(!nowMuted&&wasMuted)sys('Bạn đã được gỡ mute.','room');
+      var rr=safeRole(a.role);
       if(rr===me.r)return;
-      me.r=rr;renderMe(false);renderUsers();adminUi();presence(me2p());
+      me.r=rr;renderMe(false);renderUsers();adminUi();presence(me2p());redraw();
       sys(rr==='user'?'Bạn không còn chức vụ đặc biệt.':'Bạn được cấp chức vụ '+ROLE_NAME[rr]+'.','room');
     },function(err){console.error(err)}));
 
@@ -462,28 +640,48 @@ window.FIREBASE_CONFIG = {
     unsubs.push(function(){pRef.off('value',onPeers)});
 
     // 2) Tin nhắn phòng chung
-    var f1=true,f2=true;
+    var f2=true;
     unsubs.push(fs.collection('room_msgs').orderBy('t','desc').limit(60).onSnapshot(function(s){
-      var l=pick(s,f1);f1=false;l.forEach(function(d){fromDoc(d,'room')});
+      var ch=pick(s);
+      ch.add.forEach(function(x){fromDoc(x.d,'room',x.id)});
+      ch.mod.forEach(function(x){updateMsg('room',x.id,x.d)});
     },function(err){console.error(err);sys('Không tải được tin nhắn ('+err.code+'). Kiểm tra Firestore Rules.','room')}));
 
     // 3) Tin nhắn riêng
     unsubs.push(fs.collection('dms').where('pu','array-contains',me.uid).onSnapshot(function(s){
-      var l=pick(s,f2);
-      l.forEach(function(d){
-        var p=d.n===me.n?d.to:d.n;
+      var ch=pick(s);
+      ch.add.forEach(function(x){
+        var d=x.d,p=d.n===me.n?d.to:d.n;
         if(!convs[p])convs[p]=[];
-        fromDoc(d,p);
+        fromDoc(d,p,x.id);
       });
       if(f2){f2=false;unread={}}
       renderTabs();
+    },function(err){console.error(err)}));
+
+    // 4) Cảnh báo từ SMOD/admin gửi cho mình (chỉ hiện cảnh báo mới, nhớ mốc đã xem trong trình duyệt)
+    var seenKey='warnSeen:'+me.uid;
+    function getSeen(){try{return parseInt(localStorage.getItem(seenKey),10)||0}catch(e){return 0}}
+    function setSeen(v){try{localStorage.setItem(seenKey,String(v))}catch(e){}}
+    unsubs.push(fs.collection('warnings').where('to','==',me.uid).onSnapshot(function(s){
+      var seen=getSeen(),max=seen,list=[];
+      s.docChanges().forEach(function(c){
+        if(c.type!=='added')return;
+        var d=c.doc.data();if(d.t>seen)list.push(d);
+      });
+      list.sort(byT).forEach(function(d){
+        var t='⚠ Cảnh báo từ '+String(d.by)+': '+String(d.reason);
+        sys(t,'room');$('warnt').textContent=t;$('warn').hidden=false;
+        if(d.t>max)max=d.t;
+      });
+      if(max>seen)setSeen(max);
     },function(err){console.error(err)}));
   }
   function stopRoom(){
     unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];started=false;
     var p=presence(null);
-    me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:''};others=[];
-    log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};renderUsers();adminUi();
+    me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];
+    log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};$('warn').hidden=true;$('hint').textContent='';renderUsers();adminUi();
     $('in').placeholder='Nhập tin nhắn...';
     return p;
   }
@@ -505,7 +703,8 @@ window.FIREBASE_CONFIG = {
   function errMsg(e){return (e&&ERR[e.code])||(e&&e.message)||'Có lỗi xảy ra, thử lại sau.'}
 
   var PERM_AT=Date.UTC(2100,0,1);
-  function banMs(a){return a&&a.bannedUntil&&a.bannedUntil.toMillis?a.bannedUntil.toMillis():0}
+  function tsMs(t){return t&&t.toMillis?t.toMillis():0}
+  function banMs(a){return a?tsMs(a.bannedUntil):0}
   function isBanned(a){return banMs(a)>Date.now()}
   function fmtDate(ms){
     var d=new Date(ms);function z(n){return ('0'+n).slice(-2)}
