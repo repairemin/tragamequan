@@ -215,6 +215,15 @@ button[hidden]{display:none}
     </div>
   </div>
 </div>
+<div class="adm" id="dup" hidden style="z-index:30;background:var(--bg)">
+  <div class="admbox" role="alertdialog" aria-label="Đang mở ở tab khác">
+    <h2>Đang mở ở tab khác</h2>
+    <div class="admbody">
+      <p style="margin:0 0 .8rem">Phòng chung đang mở ở một tab hoặc cửa sổ khác trên trình duyệt này. Mỗi máy chỉ mở được 1 tài khoản: hãy dùng tab đó, hoặc đóng nó rồi bấm Thử lại.</p>
+      <button type="button" id="dupr">Thử lại</button>
+    </div>
+  </div>
+</div>
 <!-- ====== BƯỚC 1: DÁN firebaseConfig CỦA MÀY VÀO ĐÂY ====== -->
 <script>
 window.FIREBASE_CONFIG = {
@@ -452,7 +461,7 @@ window.FIREBASE_CONFIG = {
   function writeMsg(col,data,conv){
     var ref=fs.collection(col).doc(),b=fs.batch();
     b.set(ref,data);
-    b.set(fs.doc('limits/'+me.uid),{lastMsgAt:firebase.firestore.FieldValue.serverTimestamp(),lastText:data.text});
+    b.set(fs.doc('limits/'+me.uid),{lastMsgAt:firebase.firestore.FieldValue.serverTimestamp(),lastText:data.text,s:mySess});
     return b.commit().catch(function(err){
       console.error(err);
       removeMsg(conv,ref.id);
@@ -640,6 +649,7 @@ window.FIREBASE_CONFIG = {
       if(!s.exists)return;
       var a=s.data();
       if(isBanned(a)){kick(a);return}
+      if(mySess&&a.sess&&a.sess!==mySess){kickSess();return}   // nơi khác vừa đăng nhập cùng tài khoản
       var wasMuted=me.mutedUntil>Date.now();
       me.mutedUntil=tsMs(a.mutedUntil);me.muteReason=a.muteReason?String(a.muteReason):'';
       var nowMuted=me.mutedUntil>Date.now();
@@ -833,14 +843,37 @@ window.FIREBASE_CONFIG = {
   }
   document.querySelector('.links').addEventListener('click',function(e){var g=e.target.getAttribute&&e.target.getAttribute('data-go');if(g)show(g)});
 
+  /* ---- Mỗi tài khoản chỉ có 1 phiên: đăng nhập mới thì phiên cũ bị thoát ---- */
+  var mySess='';
+  function newSess(){
+    try{var a=new Uint8Array(12);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return ('0'+b.toString(16)).slice(-2)}).join('')}
+    catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,12)}
+  }
+  function kickSess(){
+    var p=stopRoom();
+    $('room').hidden=true;$('auth').hidden=false;$('ap').value='';$('ap2').value='';
+    show('login');msg('Tài khoản này vừa được đăng nhập ở nơi khác nên phiên này đã bị thoát.');
+    p.then(function(){return auth.signOut()}).catch(noop);
+  }
   function enter(r){
-    $('auth').hidden=true;$('room').hidden=false;
-    startRoom(r);
-    $('in').focus();
+    mySess=newSess();
+    var upd=fs.doc('accounts/'+r.uid).update({sess:mySess});
+    var limit=new Promise(function(_,rej){setTimeout(function(){rej({code:'timeout'})},10000)});
+    return Promise.race([upd,limit]).then(function(){
+      $('auth').hidden=true;$('room').hidden=false;
+      startRoom(r);
+      $('in').focus();
+    },function(err){
+      // Không ghi được mã phiên thì không cho vào, để không bao giờ có 2 nơi cùng đăng nhập 1 tài khoản
+      console.error(err);mySess='';
+      $('auth').hidden=false;$('room').hidden=true;show('login');
+      msg(err&&err.code==='timeout'?'Không kết nối được máy chủ, thử lại sau.':'Không ghi được phiên đăng nhập (kiểm tra Firestore Rules cho trường sess).');
+      return auth.signOut().catch(noop);
+    });
   }
 
   $('af').addEventListener('submit',function(e){
-    e.preventDefault();if(busy)return;
+    e.preventDefault();if(busy||!tabOk)return;
     if(fbErr)return msg(fbErr.message||'Firebase chưa sẵn sàng.');
     var u=$('au').value.trim(),em=$('ae').value.trim(),p=$('ap').value,p2=$('ap2').value,job;
     var okMail=/^\S+@\S+\.\S+$/.test(em);
@@ -870,15 +903,48 @@ window.FIREBASE_CONFIG = {
     p.then(function(){return auth.signOut()}).catch(noop);
   });
 
-  // Tự đăng nhập lại khi mở lại trang (Firebase nhớ phiên)
-  if(auth){
-    auth.onAuthStateChanged(function(user){
-      if(!user||busy||started)return;
-      busy=true;
-      loadAccount(user).then(enter).catch(function(e){msg(errMsg(e))}).then(function(){busy=false});
+  /* ---- Mỗi trình duyệt chỉ mở được 1 tab (nên chỉ có 1 tài khoản) ---- */
+  var tabOk=false;
+  function takeTab(cb){
+    if(!(navigator.locks&&navigator.locks.request)){cb(true);return}   // trình duyệt quá cũ: bỏ qua
+    navigator.locks.request('phongchung-tab',{ifAvailable:true},function(lock){
+      if(!lock){cb(false);return}
+      cb(true);
+      return new Promise(function(){});   // giữ khóa cho đến khi đóng tab
     });
   }
+  function autoLogin(user){
+    if(!tabOk||!user||busy||started)return;
+    busy=true;
+    loadAccount(user).then(enter).catch(function(e){msg(errMsg(e))}).then(function(){busy=false});
+  }
+  function checkTab(n){
+    takeTab(function(ok){
+      if(ok){
+        tabOk=true;$('dup').hidden=true;
+        if(!started)$('auth').hidden=false;
+        if(auth&&auth.currentUser)autoLogin(auth.currentUser);
+        return;
+      }
+      if(n>0){setTimeout(function(){checkTab(n-1)},400);return}   // tải lại trang: đợi tab cũ nhả khóa
+      $('auth').hidden=true;$('room').hidden=true;$('dup').hidden=false;
+    });
+  }
+  $('dupr').addEventListener('click',function(){checkTab(0)});
+
+  // Tab đang ngủ/ẩn rồi quay lại: kiểm tra ngay trên server xem có nơi khác đã đăng nhập chưa
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden||!started||!mySess||!auth||!auth.currentUser)return;
+    fs.doc('accounts/'+auth.currentUser.uid).get({source:'server'}).then(function(s){
+      var a=s.data();
+      if(a&&a.sess&&mySess&&a.sess!==mySess&&started)kickSess();
+    }).catch(noop);
+  });
+
+  // Tự đăng nhập lại khi mở lại trang (Firebase nhớ phiên)
+  if(auth)auth.onAuthStateChanged(autoLogin);
   show('login');
+  checkTab(3);
 })();
 </script>
 </body>
