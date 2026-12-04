@@ -109,6 +109,14 @@ button[hidden]{display:none}
 .warnbar[hidden]{display:none}
 .warnbar span{flex:1;min-width:0;overflow-wrap:anywhere}
 .warnbar button{padding:.3rem .8rem;font-size:.8rem}
+/* Kho đồ */
+.inv{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+.inv .slot{position:relative;aspect-ratio:1;padding:0;display:grid;place-items:center;background:var(--bg);border:2px solid var(--line);border-radius:0;box-shadow:inset 0 2px 0 rgba(0,0,0,.25);cursor:default}
+.inv .slot.has{cursor:pointer}
+.inv .slot.has:hover,.inv .slot.sel{border-color:var(--amber)}
+.inv .slot img{width:62%;height:auto;image-rendering:pixelated}
+.inv .slot b{position:absolute;right:.2rem;bottom:.1rem;font:700 .8rem "Pixelify Sans",monospace;color:var(--ink);text-shadow:0 1px 0 var(--bg),1px 0 0 var(--bg),-1px 0 0 var(--bg),0 -1px 0 var(--bg)}
+.invd{min-height:1.4em;margin:.7rem 0;font-size:.85rem;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -138,8 +146,8 @@ button[hidden]{display:none}
     <h2>Trong phòng</h2>
     <ul id="users"></ul>
     <div class="you">
-      <div class="row"><span class="av" id="meAv"></span><b id="meName" style="font-family:'Pixelify Sans',monospace"></b></div>
-      <div class="acts"><button type="button" class="out" id="pwb">Đổi mật khẩu</button><button type="button" class="out" id="admb" hidden>Quản trị</button><button type="button" class="out" id="out">Thoát</button></div>
+      <div class="row"><span class="av" id="meAv"></span<button type="button" class="out" id="pwb">Đổi mật khẩu</button>><b id="meName" style="font-family:'Pixelify Sans',monospace"></b></div>
+      <div class="acts"><button type="button" class="out" id="invb">Kho đồ</button><button type="button" class="out" id="pwb">Đổi mật khẩu</button><button type="button" class="out" id="out">Thoát</button></div>
       <div class="bar"><i id="bar"></i></div>
       <p class="xp" id="xp"></p>
       <p class="xp" id="gems"></p>
@@ -216,6 +224,16 @@ button[hidden]{display:none}
         <button type="submit" id="pws">Đổi mật khẩu</button>
       </form>
       <button type="button" class="out" id="pwx" style="margin-left:0">Đóng</button>
+    </div>
+  </div>
+</div>
+<div class="adm" id="inv" hidden>
+  <div class="admbox" role="dialog" aria-label="Kho đồ">
+    <h2>Kho đồ</h2>
+    <div class="admbody">
+      <div class="inv" id="invgrid"></div>
+      <p class="invd" id="invd">Bấm vào một ô để xem chi tiết.</p>
+      <button type="button" class="out" id="invx" style="margin-left:0">Đóng</button>
     </div>
   </div>
 </div>
@@ -445,6 +463,41 @@ window.FIREBASE_CONFIG = {
     }).then(function(){ sys('Bạn nhặt được Ngọc Bless!','room') })
       .catch(function(e){ console.error('GEM claim lỗi:', e.code, e.message) });
   }
+    /* ================= Kho đồ ================= */
+  var GEM_TYPES={
+    wish:{n:'Ngọc ước nguyện',c:'#4fb5b0'},
+    spirit:{n:'Ngọc Tâm Linh',c:'#a97bc0'},
+    bless:{n:'Ngọc Bless',c:'#e8b84a'}   // loại cũ đang rơi; chỉ hiện trong kho khi có
+  };
+  var GEM_ORDER=['wish','spirit','bless'],INV_SLOTS=16,gemCount={},invSel='';
+  function gemIcon(c){
+    return 'data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><polygon points='8,1 14,6 8,15 2,6' fill='"+c+"'/><polygon points='8,1 14,6 8,6' fill='#fff' fill-opacity='.35'/><polygon points='2,6 8,6 8,15' fill='#000' fill-opacity='.2'/></svg>");
+  }
+  function renderInv(){
+    var g=$('invgrid');g.textContent='';
+    var items=GEM_ORDER.filter(function(k){return k!=='bless'||gemCount[k]>0});
+    for(var i=0;i<INV_SLOTS;i++){
+      var k=items[i],s=document.createElement('button');s.type='button';s.className='slot';
+      if(k){
+        var n=gemCount[k]||0,t=GEM_TYPES[k];
+        if(n>0){
+          s.className+=' has'+(invSel===k?' sel':'');
+          var im=new Image();im.alt=t.n;im.src=gemIcon(t.c);s.appendChild(im);
+          var b=document.createElement('b');b.textContent=n;s.appendChild(b);
+          s.title=t.n+' ×'+n;s.setAttribute('aria-label',t.n+', số lượng '+n);
+          (function(key){s.onclick=function(){invSel=key;renderInv()}})(k);
+        }else{
+          s.disabled=true;s.setAttribute('aria-label','Ô trống');
+          s.title=t.n+' (chưa có)';
+        }
+      }else{s.disabled=true;s.setAttribute('aria-label','Ô trống')}
+      g.appendChild(s);
+    }
+    var d=$('invd');
+    d.textContent=invSel&&gemCount[invSel]?GEM_TYPES[invSel].n+' ×'+gemCount[invSel]:'Bấm vào một ô để xem chi tiết.';
+  }
+  $('invb').addEventListener('click',function(){invSel='';renderInv();$('inv').hidden=false});
+  $('invx').addEventListener('click',function(){$('inv').hidden=true});
   function award(text){
     var now=Date.now(),t=text.trim().toLowerCase();
     var ok=t.length>=3&&t!==me.lastTxt&&now-me.last>=COOLDOWN_MS&&me.l<MAX_LEVEL;
@@ -683,7 +736,9 @@ window.FIREBASE_CONFIG = {
     // 0b) Đếm ngọc trong kho
     gemTried=0;
     unsubs.push(fs.collection('gems').where('uid','==',me.uid).onSnapshot(function(q){
-      $('gems').textContent=q.size?'Ngọc Bless: '+q.size:'';
+      gemCount={};
+      q.forEach(function(d){var t=String(d.data().type);gemCount[t]=(gemCount[t]||0)+1});
+      renderInv();
     },noop));
     // 1) Presence
     var connRef=rtdb.ref('.info/connected');
@@ -765,7 +820,7 @@ var onPeers=function(s){
     me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];
     log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};closed={};$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
     $('in').placeholder='Nhập tin nhắn...';
-    $('gems').textContent='';
+    $('gems').textContent='';gemCount={};invSel='';$('inv').hidden=true;renderInv();
     return p;
   }
 
