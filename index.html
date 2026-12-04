@@ -95,6 +95,8 @@ button[hidden]{display:none}
 .admbox select{padding:.6rem .7rem;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px}
 .admbox form.col{flex-direction:column;align-items:stretch;margin-bottom:.4rem}
 .admbox form.col input{flex:none}
+.admbox input[type=password]{min-width:0;padding:.6rem .7rem;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px}
+#pwb{margin:.6rem 0 0;font-size:.8rem;padding:.35rem .7rem}
 .delmsg{flex:none;padding:0 .4rem;font-size:.8rem;line-height:1.3;color:var(--dim);background:none;border:1px solid var(--line)}
 .delmsg:hover{color:#ff8a6b;border-color:#ff8a6b}
 .m.del .txt{color:var(--dim);font-style:italic}
@@ -136,6 +138,7 @@ button[hidden]{display:none}
       <div class="row"><span class="av" id="meAv"></span><b id="meName" style="font-family:'Pixelify Sans',monospace"></b><button type="button" class="out" id="admb" hidden>Quản trị</button><button type="button" class="out" id="out">Thoát</button></div>
       <div class="bar"><i id="bar"></i></div>
       <p class="xp" id="xp"></p>
+      <button type="button" class="out" id="pwb">Đổi mật khẩu</button>
     </div>
   </aside>
 </div>
@@ -194,6 +197,21 @@ button[hidden]{display:none}
       </form>
 
       <button type="button" class="out" id="admx" style="margin-left:0">Đóng</button>
+    </div>
+  </div>
+</div>
+<div class="adm" id="pw" hidden>
+  <div class="admbox" role="dialog" aria-label="Đổi mật khẩu">
+    <h2>Đổi mật khẩu</h2>
+    <div class="admbody">
+      <p class="amsg" id="pwm" role="alert"></p>
+      <form id="pwf" class="col" autocomplete="off">
+        <input type="password" id="pw0" maxlength="40" autocomplete="current-password" placeholder="Mật khẩu hiện tại" aria-label="Mật khẩu hiện tại">
+        <input type="password" id="pw1" maxlength="40" autocomplete="new-password" placeholder="Mật khẩu mới (tối thiểu 6 ký tự)" aria-label="Mật khẩu mới">
+        <input type="password" id="pw2" maxlength="40" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" aria-label="Nhập lại mật khẩu mới">
+        <button type="submit" id="pws">Đổi mật khẩu</button>
+      </form>
+      <button type="button" class="out" id="pwx" style="margin-left:0">Đóng</button>
     </div>
   </div>
 </div>
@@ -681,10 +699,37 @@ window.FIREBASE_CONFIG = {
     unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];started=false;
     var p=presence(null);
     me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];
-    log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};$('warn').hidden=true;$('hint').textContent='';renderUsers();adminUi();
+    log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
     $('in').placeholder='Nhập tin nhắn...';
     return p;
   }
+
+  /* ================= Đổi mật khẩu ================= */
+  var pwBusy=false;
+  function pwMsg(t,ok){var e=$('pwm');e.textContent=t;e.className='amsg'+(ok?' ok':'')}
+  function pwClear(){['pw0','pw1','pw2'].forEach(function(i){$(i).value=''})}
+  $('pwb').addEventListener('click',function(){pwClear();pwMsg('');$('pw').hidden=false;$('pw0').focus()});
+  $('pwx').addEventListener('click',function(){pwClear();$('pw').hidden=true});
+  $('pwf').addEventListener('submit',function(e){
+    e.preventDefault();
+    if(pwBusy)return;
+    var u=auth&&auth.currentUser,p0=$('pw0').value,p1=$('pw1').value,p2=$('pw2').value;
+    if(!u||!u.email)return pwMsg('Chưa đăng nhập. Hãy đăng nhập lại.');
+    if(!p0)return pwMsg('Nhập mật khẩu hiện tại.');
+    if(p1.length<6)return pwMsg('Mật khẩu mới cần ít nhất 6 ký tự.');
+    if(p1!==p2)return pwMsg('Hai mật khẩu mới chưa giống nhau.');
+    if(p1===p0)return pwMsg('Mật khẩu mới phải khác mật khẩu hiện tại.');
+    pwBusy=true;$('pws').disabled=true;
+    // Xác thực lại bằng mật khẩu hiện tại rồi mới đổi (chống người khác đổi khi mượn máy đang đăng nhập)
+    u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,p0))
+      .then(function(){return u.updatePassword(p1)})
+      .then(function(){pwClear();pwMsg('Đã đổi mật khẩu. Lần đăng nhập sau hãy dùng mật khẩu mới.',true)})
+      .catch(function(err){
+        var c=err&&err.code;
+        pwMsg(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/invalid-login-credentials'?'Mật khẩu hiện tại không đúng.':errMsg(err));
+      })
+      .then(function(){pwBusy=false;$('pws').disabled=false});
+  });
 
   /* ================= Đăng nhập / đăng ký – Firebase Auth ================= */
   var ERR={
