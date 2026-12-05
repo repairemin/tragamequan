@@ -117,6 +117,9 @@ button[hidden]{display:none}
 .inv .slot img{width:62%;height:auto;image-rendering:pixelated}
 .inv .slot b{position:absolute;right:.2rem;bottom:.1rem;font:700 .8rem "Pixelify Sans",monospace;color:var(--ink);text-shadow:0 1px 0 var(--bg),1px 0 0 var(--bg),-1px 0 0 var(--bg),0 -1px 0 var(--bg)}
 .invd{min-height:1.4em;margin:.7rem 0;font-size:.85rem;color:var(--dim)}
+.chk{display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem;font-size:.82rem;color:var(--dim);cursor:pointer}
+.chk input{width:auto;margin:0}
+.chk[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -128,6 +131,7 @@ button[hidden]{display:none}
     <label class="fld" data-v="login register forgot">Email<input id="ae" type="email" autocomplete="email" maxlength="80"></label>
     <label class="fld" data-v="login register">Mật khẩu<input id="ap" type="password" autocomplete="current-password" maxlength="40"></label>
     <label class="fld" data-v="register">Nhập lại mật khẩu<input id="ap2" type="password" autocomplete="new-password" maxlength="40"></label>
+    <label class="chk" data-v="login"><input type="checkbox" id="rm"> Ghi nhớ tên đăng nhập</label>
     <p class="amsg" id="am" role="alert"></p>
     <button class="main" id="ab" type="submit">Đăng nhập</button>
     <div class="links"><button type="button" class="lk" id="l1"></button><button type="button" class="lk" id="l2"></button></div>
@@ -927,12 +931,22 @@ var onPeers=function(s){
     register:{t:'Đăng ký',s:'Tạo tài khoản một lần, lần sau chỉ cần đăng nhập.',b:'Tạo tài khoản',l:[['login','Đã có tài khoản? Đăng nhập']]},
     forgot:{t:'Quên mật khẩu',s:'Nhập email đã đăng ký, mình sẽ gửi liên kết đặt lại mật khẩu.',b:'Gửi liên kết',l:[['login','Quay lại đăng nhập']]}
   };
+/* ---- Ghi nhớ tên đăng nhập ---- */
+var RM_KEY='savedLogin';
+function rmGet(){try{return localStorage.getItem(RM_KEY)||''}catch(e){return ''}}
+function rmSet(v){try{if(v)localStorage.setItem(RM_KEY,v);else localStorage.removeItem(RM_KEY)}catch(e){}}
+function rmLeave(){   // gọi mỗi khi quay về màn hình đăng nhập
+  if(!$('rm').checked){rmSet('');$('ae').value='';$('au').value=''}
+}
+(function(){var s=rmGet();if(s){$('ae').value=s;$('rm').checked=true}})();
+$('rm').addEventListener('change',function(){if(!this.checked)rmSet('')});
+  
   var view='login',busy=false,l1=$('l1'),l2=$('l2'),am=$('am');
   function msg(t,ok){am.textContent=t;am.className='amsg'+(ok?' ok':'')}
   function show(v){
     view=v;var d=V[v];
     $('at').textContent=d.t;$('as').textContent=d.s;$('ab').textContent=d.b;
-    document.querySelectorAll('#af .fld').forEach(function(l){l.hidden=l.getAttribute('data-v').split(' ').indexOf(v)<0});
+    document.querySelectorAll('#af .fld, #af .chk').forEach((function(l){l.hidden=l.getAttribute('data-v').split(' ').indexOf(v)<0});
     [l1,l2].forEach(function(b,i){var x=d.l[i];b.hidden=!x;if(x){b.textContent=x[1];b.setAttribute('data-go',x[0])}});
     $('ae').autocomplete=v==='register'?'email':'username';
     $('ap').autocomplete=v==='register'?'new-password':'current-password';
@@ -977,7 +991,7 @@ var onPeers=function(s){
     if(view==='login'){
       if(!okMail)return msg('Nhập email đã đăng ký.');
       if(!p)return msg('Nhập mật khẩu.');
-      job=api.login(em,p).then(enter);
+      job=api.login(em,p).then(function(r){rmSet($('rm').checked?em:'');return r}).then(enter);
     }else if(view==='register'){
       if(u.length<3)return msg('Tên tài khoản cần ít nhất 3 ký tự.');
       if(!NAME_RE.test($('au').value)||u==='room')return msg('Tên tài khoản chỉ gồm chữ thường (a-z), số và dấu _ (3-20 ký tự).');
