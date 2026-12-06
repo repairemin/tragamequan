@@ -474,7 +474,7 @@ window.FIREBASE_CONFIG = {
     fs.doc('gems/'+me.uid+'_'+ms).set({
       uid: me.uid, type: 'bless', x: ts
     }).then(function(){ sys('Bạn nhặt được Ngọc Ước Nguyện!','room') })
-      .catch(function(e){ console.error('GEM claim lỗi:', e.code, e.message) });
+    .catch(function(e){ console.error('GEM claim lỗi:', e.code, 'ms%2000=', ms%2000, 'lv=', me.l) });
   }
     /* ================= Kho đồ ================= */
     var GEM_TYPES={
