@@ -32,8 +32,6 @@ h1{margin:0;font:700 1.3rem "Pixelify Sans",monospace}
 #warnt{font-weight:700}
 .av{flex:none;display:block;line-height:0}
 .av img{display:block;height:1rem;width:auto;image-rendering:pixelated}
-.av[hidden]{display:none}
-.av.pet img{width:1rem;height:1rem;object-fit:contain}
 form{display:flex;gap:.5rem;padding:.7rem 1rem;border-top:1px solid var(--line)}
 input[type=text]{flex:1;min-width:0;padding:.6rem .7rem;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px}
 input:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
@@ -119,12 +117,14 @@ button[hidden]{display:none}
 .inv .slot img{width:62%;height:auto;image-rendering:pixelated}
 .inv .slot b{position:absolute;right:.2rem;bottom:.1rem;font:700 .8rem "Pixelify Sans",monospace;color:var(--ink);text-shadow:0 1px 0 var(--bg),1px 0 0 var(--bg),-1px 0 0 var(--bg),0 -1px 0 var(--bg)}
 .invd{min-height:1.4em;margin:.7rem 0;font-size:.85rem;color:var(--dim)}
-.xen{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin:.7rem 0 .5rem;font-size:.85rem;color:var(--dim)}
-.xen b{color:var(--amber);font-family:"Pixelify Sans",monospace}
 /* Ghi nhớ email đăng nhập */
 .chk{display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem;font-size:.82rem;color:var(--dim);cursor:pointer}
 .chk input{width:auto;margin:0}
 .chk[hidden]{display:none}
+.av[hidden]{display:none}
+.invact{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0 .6rem}
+.invact .out{margin-left:0}
+.out:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
@@ -155,7 +155,7 @@ button[hidden]{display:none}
     <h2>Trong phòng</h2>
     <ul id="users"></ul>
     <div class="you">
-      <div class="row"><span class="av" id="meAv"></span><span class="av pet" id="mePet" hidden></span><b id="meName" style="font-family:'Pixelify Sans',monospace"></b></div>
+      <div class="row"><span class="av" id="meAv"></span><span class="av" id="mePet" hidden></span><b id="meName" style="font-family:'Pixelify Sans',monospace"></b></div>
       <div class="acts"><button type="button" class="out" id="invb">Kho đồ</button><button type="button" class="out" id="pwb">Đổi mật khẩu</button><button type="button" class="out" id="admb" hidden>Quản trị</button><button type="button" class="out" id="out">Thoát</button></div>
       <div class="bar"><i id="bar"></i></div>
       <p class="xp" id="xp"></p>
@@ -242,8 +242,9 @@ button[hidden]{display:none}
     <div class="admbody">
       <div class="inv" id="invgrid"></div>
       <p class="invd" id="invd">Bấm vào một ô để xem chi tiết.</p>
-      <p class="invd" id="petinfo"></p>
-      <div class="xen"><span>Xen: <b id="xenn">0</b></span><button type="button" class="out" id="boxb">Mở Box (100 Xen)</button></div>
+      <div class="invact"><button type="button" class="out" id="invuse" hidden>Gắn pet</button><button type="button" class="out" id="boxb">Đập box (100 Xen)</button></div>
+      <p class="invd" id="boxm"></p>
+      <p class="invd" id="xenl"></p>
       <button type="button" class="out" id="invx" style="margin-left:0">Đóng</button>
     </div>
   </div>
@@ -324,64 +325,8 @@ window.FIREBASE_CONFIG = {
     var t=document.createElement('span');t.className='tag '+role;t.textContent=ROLE_NAME[role];return t;
   }
 
-  /* ================= Pet & Xen ================= */
-  var PETS={
-    angel:{n:'Angel',img:'avatars/angel.png',bonus:function(l){return l>0?l:0}},   // +10% XP gốc (10) mỗi cấp = +1
-    imp:{n:'Imp',img:'avatars/imp.png',bonus:function(l){return l>0?5+2*l:0}}      // +5 cố định, +2 mỗi cấp
-  };
-  var BOX_COST=100,BOX_Q=BOX_COST*4;   // Xen lưu theo phần tư: mỗi lần cộng XP = +1 phần tư = 0,25 Xen
-  var boxTried=0,boxBusy=false,boxPending=false;
-  function safePet(v){return v==='angel'||v==='imp'?v:''}
-  function petKey(){var a=PETS.angel.bonus(me.pa),i=PETS.imp.bonus(me.pi);return i>a?'imp':(a>0?'angel':'')}
-  function petXp(){return Math.max(PETS.angel.bonus(me.pa),PETS.imp.bonus(me.pi))}
-  function fmtXen(q){return String(q/4).replace('.',',')}
-  function petIcon(k){
-    var s=k==='angel'
-      ?"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><ellipse cx='8' cy='2.5' rx='3.5' ry='1.3' fill='none' stroke='#e8b84a' stroke-width='1.2'/><rect x='1' y='7' width='3' height='4' fill='#cfd8e8'/><rect x='12' y='7' width='3' height='4' fill='#cfd8e8'/><rect x='4' y='5' width='8' height='9' rx='3' fill='#f2efe6'/><rect x='6' y='8' width='1.3' height='2' fill='#1a1408'/><rect x='8.7' y='8' width='1.3' height='2' fill='#1a1408'/></svg>"
-      :"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><polygon points='3,6 4,1 7,5' fill='#8a1f1f'/><polygon points='13,6 12,1 9,5' fill='#8a1f1f'/><rect x='3' y='5' width='10' height='9' rx='3' fill='#c0392b'/><rect x='5.5' y='8' width='1.6' height='2' fill='#ffd24a'/><rect x='8.9' y='8' width='1.6' height='2' fill='#ffd24a'/><rect x='6' y='11.5' width='4' height='1' fill='#1a1408'/></svg>";
-    return 'data:image/svg+xml,'+encodeURIComponent(s);
-  }
-  function petInto(el,k){
-    el.textContent='';el.hidden=!k;
-    if(!k)return;
-    var t=PETS[k],img=new Image();img.alt=t.n;img.title=t.n;
-    img.onerror=function(){img.onerror=null;img.src=petIcon(k)};   // thiếu ảnh -> dùng hình SVG thay thế
-    img.src=t.img;el.appendChild(img);
-  }
-  function petBox(k){var s=document.createElement('span');s.className='av pet';petInto(s,k);return s}
-  function renderXen(){
-    $('xenn').textContent=fmtXen(me.xq);
-    var ps=[];
-    if(me.pa>0)ps.push('Angel cấp '+me.pa);
-    if(me.pi>0)ps.push('Imp cấp '+me.pi);
-    $('petinfo').textContent=ps.length?'Pet: '+ps.join(' · ')+' (đang dùng '+PETS[me.p].n+', +'+petXp()+' XP mỗi lần)':'Chưa có pet.';
-    $('boxb').disabled=boxBusy||boxPending||me.xq<BOX_Q;
-  }
-  function claimBox(ts){
-    var r=Math.floor(ts.toMillis())%100,upd={boxDone:ts},msg;
-    if(r<8){
-      if(me.pa>0)msg='Box mở ra Angel nhưng bạn đã có Angel rồi.';
-      else{upd.petA=1;msg='Bạn nhận được pet Angel!'}
-    }else if(r<11){
-      if(me.pi>0)msg='Box mở ra Imp nhưng bạn đã có Imp rồi.';
-      else{upd.petI=1;msg='Bạn nhận được pet Imp!'}
-    }else msg='Box rỗng, chúc may mắn lần sau.';
-    fs.doc('accounts/'+me.uid).update(upd).then(function(){
-      $('invd').textContent=msg;sys(msg,'room');
-    }).catch(function(e){boxTried=0;console.error('Box claim lỗi:',e.code,e.message)});
-  }
-  $('boxb').addEventListener('click',function(){
-    if(boxBusy||boxPending||me.xq<BOX_Q)return;
-    boxBusy=true;renderXen();
-    fs.doc('accounts/'+me.uid).update({
-      xq:firebase.firestore.FieldValue.increment(-BOX_Q),
-      boxAt:firebase.firestore.FieldValue.serverTimestamp()
-    }).catch(function(e){console.error(e);$('invd').textContent='Không mở được Box, thử lại sau.'})
-      .then(function(){boxBusy=false;renderXen()});
-  });
-
   /* ================= Trạng thái ================= */
-  var me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:'',xq:0,pa:0,pi:0,p:''};
+  var me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};
   var others=[];
   var convs={room:[]},cur='room',unread={},uidCache={};
   var started=false,unsubs=[],sessionId=0,closed={};   // closed: {tên_người: mốc_giờ_đã_tắt_chat_riêng}
@@ -494,7 +439,8 @@ window.FIREBASE_CONFIG = {
   }
   function renderMe(pop){
     var c=calc(me.total);me.l=c.l;
-    var meAv=$('meAv');avatar(me.l,meAv,me.r);petInto($('mePet'),me.p);
+    var meAv=$('meAv');avatar(me.l,meAv,me.r);
+    var mp=$('mePet');mp.textContent='';mp.hidden=!me.p;if(me.p)mp.appendChild(petImg(me.p));
     if(pop){meAv.classList.remove('pop');void meAv.offsetWidth;meAv.classList.add('pop')}
     $('meName').textContent=me.n;
     var bar=$('bar'),xp=$('xp');
@@ -504,7 +450,7 @@ window.FIREBASE_CONFIG = {
   }
 
   /* ================= Presence (ai đang online) – Realtime Database ================= */
-  function me2p(){return {n:me.n,l:me.l,r:me.r,p:me.p}}
+  function me2p(){return {n:me.n,l:me.l,r:me.r,p:me.p||''}}
   function presence(p){
     if(!rtdb||!me.uid)return Promise.resolve();
     var r=rtdb.ref('presence/'+me.uid);
@@ -515,7 +461,7 @@ window.FIREBASE_CONFIG = {
 
   /* ================= Tính điểm =================
      Tổng XP lưu ở Firestore (accounts/{uid}.total). Rules phía server chỉ cho
-     cộng đúng 10 XP + thưởng pet mỗi lần và cách nhau >= 60 giây, nên không tự sửa số được. */
+     cộng đúng +10 mỗi lần và cách nhau >= 15 giây, nên không tự sửa số được. */
   function resync(){
     fs.doc('accounts/'+me.uid).get().then(function(s){
       if(!s.exists)return;
@@ -533,15 +479,18 @@ window.FIREBASE_CONFIG = {
     /* ================= Kho đồ ================= */
     var GEM_TYPES={
     bless:{n:'Ngọc ước nguyện',c:'#4fb5b0',img:'avatars/bless.png'},
-    soul:{n:'Ngọc Tâm Linh',c:'#a97bc0',img:'avatars/soul.png'}
+    soul:{n:'Ngọc Tâm Linh',c:'#a97bc0',img:'avatars/soul.png'},
+    angel:{n:'Pet Angel',c:'#e8e0b0',ch:'A',img:'avatars/pet_angel.png',pet:true},
+    imp:{n:'Pet Imp',c:'#c0392b',ch:'I',img:'avatars/pet_imp.png',pet:true}
   };
-  var GEM_ORDER=['bless','soul'],INV_SLOTS=16,gemCount={},invSel='';
+  var GEM_ORDER=['bless','soul','angel','imp'],INV_SLOTS=16,gemCount={},invSel='';
+  
   function gemIcon(c){
     return 'data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><polygon points='8,1 14,6 8,15 2,6' fill='"+c+"'/><polygon points='8,1 14,6 8,6' fill='#fff' fill-opacity='.35'/><polygon points='2,6 8,6 8,15' fill='#000' fill-opacity='.2'/></svg>");
   }
   function gemImg(t){
     var im=new Image();im.alt=t.n;
-    im.onerror=function(){im.onerror=null;im.src=gemIcon(t.c)};   // thiếu ảnh -> dùng viên ngọc SVG
+    im.onerror=function(){im.onerror=null;im.src=t.pet?petIcon(t):gemIcon(t.c)};   // thiếu ảnh -> dùng ô màu / viên ngọc SVG   // thiếu ảnh -> dùng viên ngọc SVG
     im.src=t.img;return im;
   }
 
@@ -565,24 +514,77 @@ window.FIREBASE_CONFIG = {
       }else{s.disabled=true;s.setAttribute('aria-label','Ô trống')}
       g.appendChild(s);
     }
-    var d=$('invd');
-    d.textContent=invSel&&gemCount[invSel]?GEM_TYPES[invSel].n+' ×'+gemCount[invSel]:'Bấm vào một ô để xem chi tiết.';
+    var d=$('invd'),T=GEM_TYPES[invSel],has=T&&gemCount[invSel]>0;
+    if(has){
+      d.textContent=T.n+' ×'+gemCount[invSel]+(T.pet?' · cấp '+bestLv(invSel)+' · '+petDesc(invSel,bestLv(invSel))+(me.p===invSel?' · đang gắn':''):'');
+    }else d.textContent='Bấm vào một ô để xem chi tiết.';
+    var u=$('invuse');u.hidden=!(has&&T.pet);u.textContent=me.p===invSel?'Gỡ pet':'Gắn pet';
   }
-  $('invb').addEventListener('click',function(){invSel='';renderInv();renderXen();$('inv').hidden=false});
+  $('invb').addEventListener('click',function(){invSel='';renderInv();$('inv').hidden=false});
   $('invx').addEventListener('click',function(){$('inv').hidden=true});
+
+    /* ================= Pet + Xen ================= */
+    var XEN_PER_XP=0.25,BOX_COST=100,boxBusy=false,petDocs={},petId='';
+  function petOf(ms){var r=ms%100;return r<8?'angel':r<11?'imp':''}   // phải giống petOf trong rules (Angel 8%, Imp 3%)
+  function petBonus(t,lv){if(!t)return 0;lv=lv||1;return t==='imp'?5+2*lv:t==='angel'?lv:0}   // phải giống xpBonus trong rules
+  function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':''}
+  function safePet(v){return GEM_TYPES[v]&&GEM_TYPES[v].pet?v:''}
+  function fmtXen(x){return x.toFixed(2).replace('.',',')}
+  function petIcon(t){
+    return 'data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 12 12'><rect x='2' y='2' width='12' height='12' fill='"+t.c+"'/><rect x='2' y='2' width='12' height='3' fill='#fff' fill-opacity='.25'/><text x='8' y='13' font-size='8' font-family='monospace' font-weight='700' text-anchor='middle' fill='#1a1408'>"+t.ch+"</text></svg>");
+  }
+  function petImg(k){
+    var T=GEM_TYPES[k],im=new Image();im.alt=T.n;im.title=T.n;
+    im.onerror=function(){im.onerror=null;im.src=petIcon(T)};
+    im.src=T.img;return im;
+  }
+  function petBox(k){var s=document.createElement('span');s.className='av';s.appendChild(petImg(k));return s}   // cùng class .av nên cùng kích thước khung với avatar
+  function bestId(t){var id='',b=0;Object.keys(petDocs).forEach(function(k){if(petDocs[k].t===t&&petDocs[k].lv>b){b=petDocs[k].lv;id=k}});return id}
+  function bestLv(t){var id=bestId(t);return id?petDocs[id].lv:1}
+  function syncPet(){
+    var d=petId&&petDocs[petId]?petDocs[petId]:null,t=d?d.t:'',lv=d?d.lv:0;
+    if(t===(me.p||'')&&lv===(me.plv||0))return;
+    me.p=t;me.plv=lv;renderMe(false);renderUsers();presence(me2p());renderInv();
+  }
+  function renderXen(){
+    var x=me.xen||0;
+    $('xenl').textContent='Xen: '+fmtXen(x);
+    $('boxb').disabled=boxBusy||x<BOX_COST;
+  }
+  $('invuse').addEventListener('click',function(){
+    var T=GEM_TYPES[invSel];if(!T||!T.pet||!me.uid)return;
+    var id=me.p===invSel?'':bestId(invSel);
+    fs.doc('accounts/'+me.uid).update({pet:id}).catch(function(err){console.error(err);$('boxm').textContent='Không gắn được pet.'});
+  });
+  $('boxb').addEventListener('click',function(){
+    if(boxBusy||!me.uid)return;
+    if((me.xen||0)<BOX_COST){$('boxm').textContent='Không đủ Xen (cần '+BOX_COST+').';return}
+    var uid=me.uid,ref=fs.doc('accounts/'+uid);
+    boxBusy=true;renderXen();$('boxm').textContent='Đang đập box...';
+    ref.update({xen:firebase.firestore.FieldValue.increment(-BOX_COST),lastBox:firebase.firestore.FieldValue.serverTimestamp()})
+      .then(function(){return ref.get({source:'server'})})
+      .then(function(s){
+        var ts=s.data().lastBox,ms=Math.floor(ts.toMillis()),t=petOf(ms);
+        if(!t){$('boxm').textContent='Box rỗng, chúc may mắn lần sau!';return}
+        return fs.doc('pets/'+uid+'_'+ms).set({uid:uid,type:t,x:ts,lv:1}).then(function(){$('boxm').textContent='Bạn đập ra '+GEM_TYPES[t].n+'!'});
+      })
+      .catch(function(err){console.error(err);$('boxm').textContent='Không đập được (thiếu Xen hoặc bấm quá nhanh).'})
+      .then(function(){boxBusy=false;renderXen()});
+  });
+
   function award(text){
     var now=Date.now(),t=text.trim().toLowerCase();
     var ok=t.length>=3&&t!==me.lastTxt&&now-me.last>=COOLDOWN_MS&&me.l<MAX_LEVEL;
     me.lastTxt=t;
     if(!ok)return false;
     me.last=now;
-    var gain=XP_PER_MSG+petXp(),before=me.l;me.total+=gain;
+    var gain=XP_PER_MSG+petBonus(me.p,me.plv);var before=me.l;me.total+=gain;
     var up=calc(me.total).l>before;
     renderMe(up);
     if(up){renderUsers();presence(me2p())}
     fs.doc('accounts/'+me.uid).update({
       total:firebase.firestore.FieldValue.increment(gain),
-      xq:firebase.firestore.FieldValue.increment(1),
+    xen:firebase.firestore.FieldValue.increment(XEN_PER_XP),
       lastXp:firebase.firestore.FieldValue.serverTimestamp()
     }).catch(function(){me.last=0;resync()});
     return up;
@@ -610,7 +612,7 @@ window.FIREBASE_CONFIG = {
   }
   function sendDm(peer,text){
     getUid(peer).then(function(pu){
-      return writeMsg('dms',{pu:[me.uid,pu],n:me.n,to:peer,l:me.l,r:me.r,p:me.p,text:text,t:Date.now()},peer);
+      return writeMsg('dms',{pu:[me.uid,pu],n:me.n,to:peer,l:me.l,r:me.r,p:me.p||'',text:text,t:Date.now()},peer);
     }).catch(function(err){console.error(err);hint('Không gửi được tin nhắn riêng cho '+peer+'.')});
   }
   function delMsg(x){
@@ -650,7 +652,7 @@ window.FIREBASE_CONFIG = {
     i.value='';$('hint').textContent='';
     me.lastSend=Date.now();me.lastSendText=norm(v);
     if(cur!=='room'){sendDm(cur,v);return}
-    writeMsg('room_msgs',{n:me.n,l:me.l,r:me.r,p:me.p,text:v,t:Date.now()},'room');   // gửi tin trước, cộng XP sau (đúng thứ tự cho rules)
+    writeMsg('room_msgs',{n:me.n,l:me.l,r:me.r,p:me.p||'',text:v,t:Date.now()},'room');   // gửi tin trước, cộng XP sau (đúng thứ tự cho rules)
     var up=award(v);
     if(up)sys('Bạn đã lên level '+me.l+'.','room');
   });
@@ -795,19 +797,7 @@ window.FIREBASE_CONFIG = {
         var lx=Math.floor(a.lastXp.toMillis());
         if(lx>0&&lx!==gemTried&&lx%GEM_MOD<GEM_MOD&&calc(a.total||0).l>=GEM_MIN_LV){gemTried=lx;claimGem(a.lastXp)}
       }
-      // Xen + pet + Box
-      var oldP=me.p;
-      me.xq=parseInt(a.xq,10)||0;
-      me.pa=Math.max(0,Math.min(99,parseInt(a.petA,10)||0));
-      me.pi=Math.max(0,Math.min(99,parseInt(a.petI,10)||0));
-      me.p=petKey();
-      boxPending=!!(a.boxAt&&a.boxAt.toMillis&&(!a.boxDone||a.boxDone.toMillis()!==a.boxAt.toMillis()));
-      if(me.p!==oldP){renderMe(false);renderUsers();presence(me2p())}
-      renderXen();
-      if(boxPending&&!s.metadata.hasPendingWrites){
-        var bx=Math.floor(a.boxAt.toMillis());
-        if(bx!==boxTried){boxTried=bx;claimBox(a.boxAt)}
-      }
+      me.xen=a.xen||0;petId=a.pet?String(a.pet):'';syncPet();renderXen();
       var wasMuted=me.mutedUntil>Date.now();
       me.mutedUntil=tsMs(a.mutedUntil);me.muteReason=a.muteReason?String(a.muteReason):'';
       var nowMuted=me.mutedUntil>Date.now();
@@ -822,10 +812,15 @@ window.FIREBASE_CONFIG = {
     // 0b) Đếm ngọc trong kho
     gemTried=0;
     unsubs.push(fs.collection('gems').where('uid','==',me.uid).onSnapshot(function(q){
-      gemCount={};
+      gemCount.bless=0;gemCount.soul=0;
       q.forEach(function(d){var t=String(d.data().type);gemCount[t]=(gemCount[t]||0)+1});
       renderInv();
     },noop));
+    unsubs.push(fs.collection('pets').where('uid','==',me.uid).onSnapshot(function(q){
+    petDocs={};gemCount.angel=0;gemCount.imp=0;
+    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1};gemCount[t]=(gemCount[t]||0)+1});
+    syncPet();renderInv();
+  },noop));
     // 1) Presence
     var connRef=rtdb.ref('.info/connected');
     var onConn=function(s){if(s.val()===true)presence(me2p())};
@@ -903,10 +898,10 @@ var onPeers=function(s){
   function stopRoom(){
     unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];started=false;
     var p=presence(null);
-    me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:'',xq:0,pa:0,pi:0,p:''};others=[];
+    me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];
     log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};closed={};$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
     $('in').placeholder='Nhập tin nhắn...';
-    $('gems').textContent='';gemCount={};invSel='';$('inv').hidden=true;renderInv();boxTried=0;boxBusy=false;boxPending=false;renderXen();
+    $('gems').textContent='';gemCount={};invSel='';$('inv').hidden=true;renderInv();petDocs={};petId='';boxBusy=false;$('boxm').textContent='';
     rmLeave();
     return p;
   }
