@@ -242,7 +242,8 @@ button[hidden]{display:none}
     <div class="admbody">
       <div class="inv" id="invgrid"></div>
       <p class="invd" id="invd">Bấm vào một ô để xem chi tiết.</p>
-      <div class="invact"><button type="button" class="out" id="invuse" hidden>Gắn pet</button><button type="button" class="out" id="boxb">Đập box (100 Xen)</button></div>
+    <div class="invact"><button type="button" class="out" id="invuse" hidden>Gắn pet</button><button type="button" class="out" id="invup" hidden>Nâng cấp</button><button type="button" class="out" id="boxb">Đập box (100 Xen)</button></div>
+      <p class="invd" id="upinfo"></p>
       <p class="invd" id="boxm"></p>
       <p class="invd" id="xenl"></p>
       <button type="button" class="out" id="invx" style="margin-left:0">Đóng</button>
@@ -469,12 +470,11 @@ window.FIREBASE_CONFIG = {
     }).catch(noop);
   }
     var GEM_MOD = 2000, GEM_MIN_LV = 3, gemTried = 0;
-    function claimGem(ts){
-    var ms=Math.floor(ts.toMillis());
-    fs.doc('gems/'+me.uid+'_'+ms).set({
-      uid: me.uid, type: 'bless', x: ts
-    }).then(function(){ sys('Bạn nhặt được Ngọc Ước Nguyện!','room') })
-    .catch(function(e){ console.error('GEM claim lỗi:', e.code, 'ms%2000=', ms%2000, 'lv=', me.l) });
+        function claimGem(ts,type){
+    var FV=firebase.firestore.FieldValue,f=type==='soul'?{soul:FV.increment(1),sAt:ts}:{bless:FV.increment(1),bAt:ts};
+    fs.doc('inv/'+me.uid).update(f)
+      .then(function(){ sys('Bạn nhặt được '+GEM_TYPES[type].n+'!','room') })
+      .catch(function(e){ console.error('GEM claim lỗi:', e.code, type) });
   }
     /* ================= Kho đồ ================= */
     var GEM_TYPES={
@@ -518,7 +518,8 @@ window.FIREBASE_CONFIG = {
     if(has){
       d.textContent=T.n+' ×'+gemCount[invSel]+(T.pet?' · cấp '+bestLv(invSel)+' · '+petDesc(invSel,bestLv(invSel))+(me.p===invSel?' · đang gắn':''):'');
     }else d.textContent='Bấm vào một ô để xem chi tiết.';
-    var u=$('invuse');u.hidden=!(has&&T.pet);u.textContent=me.p===invSel?'Gỡ pet':'Gắn pet';
+        var u=$('invuse');u.hidden=!(has&&T.pet);u.textContent=me.p===invSel?'Gỡ pet':'Gắn pet';
+    renderUp();
   }
   $('invb').addEventListener('click',function(){invSel='';renderInv();$('inv').hidden=false});
   $('invx').addEventListener('click',function(){$('inv').hidden=true});
@@ -571,6 +572,49 @@ window.FIREBASE_CONFIG = {
       .catch(function(err){console.error(err);$('boxm').textContent='Không đập được (thiếu Xen hoặc bấm quá nhanh).'})
       .then(function(){boxBusy=false;renderXen()});
   });
+
+
+  /* ================= Nâng cấp pet Angel ================= */
+  var UP={2:{b:2,s:0,p:50},3:{b:3,s:0,p:50},4:{b:4,s:0,p:40},5:{b:5,s:0,p:40},6:{b:6,s:0,p:40},7:{b:7,s:1,p:30},8:{b:8,s:2,p:20},9:{b:9,s:3,p:10}};   // phải giống upRate/costB/costS trong rules
+  var upBusy=false,upRes={};
+  function upFail(lv){return lv<=2?1:lv-1}
+  function renderUp(){
+    var u=$('invup'),i=$('upinfo'),id=invSel==='angel'?bestId('angel'):'';
+    if(!id){u.hidden=true;i.textContent='';return}
+    var lv=petDocs[id].lv;
+    if(lv>=9){u.hidden=true;i.textContent='Pet Angel đã đạt cấp tối đa (9).';return}
+    var c=UP[lv+1];
+    u.hidden=false;u.textContent='Nâng cấp lên cấp '+(lv+1);
+    u.disabled=upBusy||(gemCount.bless||0)<c.b||(gemCount.soul||0)<c.s;
+    i.textContent='Cần '+c.b+' bless'+(c.s?' + '+c.s+' soul':'')+' · thành công '+c.p+'% · thất bại về cấp '+upFail(lv)+' (mất nguyên liệu)';
+  }
+  $('invup').addEventListener('click',function(){
+    if(upBusy||!me.uid)return;
+    var id=bestId('angel');if(!id)return;
+    var lv=petDocs[id].lv,c=UP[lv+1];if(!c)return;
+    if((gemCount.bless||0)<c.b||(gemCount.soul||0)<c.s){$('boxm').textContent='Không đủ ngọc để nâng cấp.';return}
+    var FV=firebase.firestore.FieldValue,bt=fs.batch();
+    upBusy=true;renderUp();$('boxm').textContent='Đang nâng cấp...';
+    bt.update(fs.doc('inv/'+me.uid),{bless:FV.increment(-c.b),soul:FV.increment(-c.s),upPet:id});
+    bt.update(fs.doc('pets/'+id),{upAt:FV.serverTimestamp()});
+    bt.commit().then(function(){
+      setTimeout(function(){if(upBusy){upBusy=false;renderUp()}},15000);   // phòng khi chưa nhận được kết quả
+    }).catch(function(err){
+      console.error(err);$('boxm').textContent='Không nâng cấp được (thiếu ngọc hoặc bấm quá nhanh).';upBusy=false;renderUp();
+    });
+  });
+  // Bước 2: chốt kết quả (cũng tự chạy lại nếu lần trước trả ngọc xong mà chưa chốt kịp)
+  function resolveUp(id,x){
+    if(upRes[id])return;
+    var from=parseInt(x.lv,10)||1,c=UP[from+1];if(!c)return;
+    upRes[id]=1;
+    var win=Math.floor(x.upAt.toMillis())%100<c.p,to=win?from+1:upFail(from);
+    fs.doc('pets/'+id).update({lv:to,upDone:x.upAt}).then(function(){
+      $('boxm').textContent=win?'Thành công! Pet Angel lên cấp '+to+'.':(to===from?'Thất bại, pet giữ nguyên cấp '+to+'.':'Thất bại, pet xuống cấp '+to+'.');
+      if(win)sys('Pet Angel của bạn đã lên cấp '+to+'!','room');
+    }).catch(function(err){console.error(err);$('boxm').textContent='Không chốt được kết quả nâng cấp. Đăng nhập lại để chốt lại.'})
+    .then(function(){upRes[id]=0;upBusy=false;renderUp()});
+  }
 
   function award(text){
     var now=Date.now(),t=text.trim().toLowerCase();
@@ -795,7 +839,10 @@ window.FIREBASE_CONFIG = {
       if(mySess&&a.sess&&a.sess!==mySess){kickSess();return}   // nơi khác vừa đăng nhập cùng tài khoản
       if(!s.metadata.hasPendingWrites&&a.lastXp&&a.lastXp.toMillis){
         var lx=Math.floor(a.lastXp.toMillis());
-        if(lx>0&&lx!==gemTried&&lx%GEM_MOD<1&&calc(a.total||0).l>=GEM_MIN_LV){gemTried=lx;claimGem(a.lastXp)}
+                if(lx>0&&lx!==gemTried&&calc(a.total||0).l>=GEM_MIN_LV){
+          if(lx%GEM_MOD<1){gemTried=lx;claimGem(a.lastXp,'bless')}
+          else if(lx%10000===1){gemTried=lx;claimGem(a.lastXp,'soul')}
+        }
       }
       me.xen=a.xen||0;petId=a.pet?String(a.pet):'';syncPet();renderXen();
       var wasMuted=me.mutedUntil>Date.now();
@@ -811,14 +858,13 @@ window.FIREBASE_CONFIG = {
 
     // 0b) Đếm ngọc trong kho
     gemTried=0;
-    unsubs.push(fs.collection('gems').where('uid','==',me.uid).onSnapshot(function(q){
-      gemCount.bless=0;gemCount.soul=0;
-      q.forEach(function(d){var t=String(d.data().type);gemCount[t]=(gemCount[t]||0)+1});
-      renderInv();
+        unsubs.push(fs.doc('inv/'+me.uid).onSnapshot(function(s){
+      if(!s.exists){fs.doc('inv/'+me.uid).set({bless:0,soul:0}).catch(noop);return}
+      var d=s.data();gemCount.bless=d.bless||0;gemCount.soul=d.soul||0;renderInv();
     },noop));
     unsubs.push(fs.collection('pets').where('uid','==',me.uid).onSnapshot(function(q){
     petDocs={};gemCount.angel=0;gemCount.imp=0;
-    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1};gemCount[t]=(gemCount[t]||0)+1});
+    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1};gemCount[t]=(gemCount[t]||0)+1;if(t==='angel'&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
     syncPet();renderInv();
   },noop));
     // 1) Presence
