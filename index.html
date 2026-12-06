@@ -468,7 +468,7 @@ window.FIREBASE_CONFIG = {
       me.total=s.data().total||0;renderMe(false);renderUsers();presence(me2p());
     }).catch(noop);
   }
-    var GEM_MOD = 2000, GEM_MIN_LV = 1, gemTried = 0;
+    var GEM_MOD = 2000, GEM_MIN_LV = 3, gemTried = 0;
     function claimGem(ts){
     var ms=Math.floor(ts.toMillis());
     fs.doc('gems/'+me.uid+'_'+ms).set({
@@ -795,7 +795,7 @@ window.FIREBASE_CONFIG = {
       if(mySess&&a.sess&&a.sess!==mySess){kickSess();return}   // nơi khác vừa đăng nhập cùng tài khoản
       if(!s.metadata.hasPendingWrites&&a.lastXp&&a.lastXp.toMillis){
         var lx=Math.floor(a.lastXp.toMillis());
-        if(lx>0&&lx!==gemTried&&lx%GEM_MOD<GEM_MOD&&calc(a.total||0).l>=GEM_MIN_LV){gemTried=lx;claimGem(a.lastXp)}
+        if(lx>0&&lx!==gemTried&&lx%GEM_MOD<1&&calc(a.total||0).l>=GEM_MIN_LV){gemTried=lx;claimGem(a.lastXp)}
       }
       me.xen=a.xen||0;petId=a.pet?String(a.pet):'';syncPet();renderXen();
       var wasMuted=me.mutedUntil>Date.now();
