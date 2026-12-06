@@ -351,7 +351,7 @@ window.FIREBASE_CONFIG = {
     p.appendChild(document.createTextNode(x.del&&x.by?x.text+' (bởi '+x.by+')':x.text));
     p.appendChild(t);
     b.appendChild(p);
-    m.appendChild(box(u.l,u.r));if(u.p)m.appendChild(petBox(u.p));m.appendChild(b);
+    m.appendChild(box(u.l,u.r));if(u.p)m.appendChild(petBox(u.p,u.pl));m.appendChild(b);
     if(canDel(x)){
       var d=document.createElement('button');d.type='button';d.className='delmsg';d.textContent='×';
       d.title='Xóa tin nhắn';d.setAttribute('aria-label','Xóa tin nhắn của '+u.n);
@@ -433,7 +433,7 @@ window.FIREBASE_CONFIG = {
     [me].concat(others).forEach(function(u){
       var li=document.createElement('li');
       var s=document.createElement('span');s.textContent=u.n;
-      li.appendChild(box(u.l,u.r));if(u.p)li.appendChild(petBox(u.p));li.appendChild(s);var tg=tagEl(u.r);if(tg)li.appendChild(tg);usersEl.appendChild(li);
+      li.appendChild(box(u.l,u.r));if(u.p)li.appendChild(petBox(u.p,u===me?me.plv:u.pl));li.appendChild(s);var tg=tagEl(u.r);if(tg)li.appendChild(tg);usersEl.appendChild(li);
       if(u!==me){li.className='dm';li.title='Nhắn riêng';li.tabIndex=0;li.onclick=function(){openDm(u)};li.onkeydown=function(e){if(e.key==='Enter')openDm(u)}}
     });
     $('count').textContent=(others.length+1)+' người đang online';
@@ -441,7 +441,7 @@ window.FIREBASE_CONFIG = {
   function renderMe(pop){
     var c=calc(me.total);me.l=c.l;
     var meAv=$('meAv');avatar(me.l,meAv,me.r);
-    var mp=$('mePet');mp.textContent='';mp.hidden=!me.p;if(me.p)mp.appendChild(petImg(me.p));
+    var mp=$('mePet');mp.textContent='';mp.hidden=!me.p;if(me.p)mp.appendChild(petImg(me.p,me.plv));
     if(pop){meAv.classList.remove('pop');void meAv.offsetWidth;meAv.classList.add('pop')}
     $('meName').textContent=me.n;
     var bar=$('bar'),xp=$('xp');
@@ -451,7 +451,7 @@ window.FIREBASE_CONFIG = {
   }
 
   /* ================= Presence (ai đang online) – Realtime Database ================= */
-  function me2p(){return {n:me.n,l:me.l,r:me.r,p:me.p||''}}
+  function me2p(){return {n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0}}
   function presence(p){
     if(!rtdb||!me.uid)return Promise.resolve();
     var r=rtdb.ref('presence/'+me.uid);
@@ -530,20 +530,21 @@ window.FIREBASE_CONFIG = {
   function petBonus(t,lv){if(!t)return 0;lv=lv||1;return t==='imp'?5+2*lv:t==='angel'?lv:0}   // phải giống xpBonus trong rules
   function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':''}
   function safePet(v){return GEM_TYPES[v]&&GEM_TYPES[v].pet?v:''}
+  function safePl(v){v=parseInt(v,10);return v>=1&&v<=9?v:1}
   function fmtXen(x){return x.toFixed(2).replace('.',',')}
   function petIcon(t){
     return 'data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 12 12'><rect x='2' y='2' width='12' height='12' fill='"+t.c+"'/><rect x='2' y='2' width='12' height='3' fill='#fff' fill-opacity='.25'/><text x='8' y='13' font-size='8' font-family='monospace' font-weight='700' text-anchor='middle' fill='#1a1408'>"+t.ch+"</text></svg>");
   }
-  function petImg(k){
-    var T=GEM_TYPES[k],im=new Image();im.alt=T.n;im.title=T.n;
-    im.onerror=function(){im.onerror=null;im.src=petIcon(T)};
-    im.src=T.img;return im;
+  function petImg(k,lv){
+    var T=GEM_TYPES[k],im=new Image();lv=parseInt(lv,10)||1;im.alt=T.n;im.title=T.n+(k==='angel'&&lv>1?' (cấp '+lv+')':'');
+    im.onerror=function(){if(im.src.indexOf(T.img)<0){im.src=T.img;return}im.onerror=null;im.src=petIcon(T)};
+    im.src=(k==='angel'&&lv>1?'avatars/pet_angel_'+lv+'.png':T.img);return im;
   }
-  function petBox(k){var s=document.createElement('span');s.className='av';s.appendChild(petImg(k));return s}   // cùng class .av nên cùng kích thước khung với avatar
+  function petBox(k,lv){var s=document.createElement('span');s.className='av';s.appendChild(petImg(k,lv));return s}   // cùng class .av nên cùng kích thước khung với avatar
   function bestId(t){var id='',b=0;Object.keys(petDocs).forEach(function(k){if(petDocs[k].t===t&&petDocs[k].lv>b){b=petDocs[k].lv;id=k}});return id}
   function bestLv(t){var id=bestId(t);return id?petDocs[id].lv:1}
   function syncPet(){
-    var d=petId&&petDocs[petId]?petDocs[petId]:null,t=d?d.t:'',lv=d?d.lv:0;
+    var d=petId&&petDocs[petId]?petDocs[petId]:null,t=d?d.t:'',lv=d?d.lv:0;me.peff=d?d.eff:0;
     if(t===(me.p||'')&&lv===(me.plv||0))return;
     me.p=t;me.plv=lv;renderMe(false);renderUsers();presence(me2p());renderInv();
   }
@@ -578,6 +579,13 @@ window.FIREBASE_CONFIG = {
   var UP={2:{b:2,s:0,p:50},3:{b:3,s:0,p:50},4:{b:4,s:0,p:40},5:{b:5,s:0,p:40},6:{b:6,s:0,p:40},7:{b:7,s:1,p:30},8:{b:8,s:2,p:20},9:{b:9,s:3,p:10}};   // phải giống upRate/costB/costS trong rules
   var upBusy=false,upRes={};
   function upFail(lv){return lv<=2?1:lv-1}
+  function effLv(x){
+    var lv=parseInt(x.lv,10)||1;
+    if(String(x.type)!=='angel'||!x.upAt||!x.upAt.toMillis)return lv;
+    if(x.upDone&&x.upDone.toMillis&&x.upDone.toMillis()===x.upAt.toMillis())return lv;
+    var c=UP[lv+1];if(!c)return lv;
+    return Math.floor(x.upAt.toMillis())%100<c.p?lv+1:upFail(lv);
+  }
   function renderUp(){
     var u=$('invup'),i=$('upinfo'),id=invSel==='angel'?bestId('angel'):'';
     if(!id){u.hidden=true;i.textContent='';return}
@@ -622,7 +630,7 @@ window.FIREBASE_CONFIG = {
     me.lastTxt=t;
     if(!ok)return false;
     me.last=now;
-    var gain=XP_PER_MSG+petBonus(me.p,me.plv);var before=me.l;me.total+=gain;
+    var gain=XP_PER_MSG+petBonus(me.p,me.peff||me.plv);var before=me.l;me.total+=gain;
     var up=calc(me.total).l>before;
     renderMe(up);
     if(up){renderUsers();presence(me2p())}
@@ -656,7 +664,7 @@ window.FIREBASE_CONFIG = {
   }
   function sendDm(peer,text){
     getUid(peer).then(function(pu){
-      return writeMsg('dms',{pu:[me.uid,pu],n:me.n,to:peer,l:me.l,r:me.r,p:me.p||'',text:text,t:Date.now()},peer);
+      return writeMsg('dms',{pu:[me.uid,pu],n:me.n,to:peer,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,text:text,t:Date.now()},peer);
     }).catch(function(err){console.error(err);hint('Không gửi được tin nhắn riêng cho '+peer+'.')});
   }
   function delMsg(x){
@@ -665,7 +673,7 @@ window.FIREBASE_CONFIG = {
     });
   }
   function fromDoc(d,peer,id){
-    add({n:String(d.n),l:safeLv(d.l),r:safeRole(d.r),p:safePet(d.p)},String(d.text),d.n===me.n,peer,d.t,{id:id,del:!!d.del,by:d.delBy?String(d.delBy):''});
+    add({n:String(d.n),l:safeLv(d.l),r:safeRole(d.r),p:safePet(d.p),pl:safePl(d.pl)},String(d.text),d.n===me.n,peer,d.t,{id:id,del:!!d.del,by:d.delBy?String(d.delBy):''});
   }
   function byT(a,b){return a.t-b.t}
   function pick(s){
@@ -696,7 +704,7 @@ window.FIREBASE_CONFIG = {
     i.value='';$('hint').textContent='';
     me.lastSend=Date.now();me.lastSendText=norm(v);
     if(cur!=='room'){sendDm(cur,v);return}
-    writeMsg('room_msgs',{n:me.n,l:me.l,r:me.r,p:me.p||'',text:v,t:Date.now()},'room');   // gửi tin trước, cộng XP sau (đúng thứ tự cho rules)
+    writeMsg('room_msgs',{n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,text:v,t:Date.now()},'room');   // gửi tin trước, cộng XP sau (đúng thứ tự cho rules)
     var up=award(v);
     if(up)sys('Bạn đã lên level '+me.l+'.','room');
   });
@@ -864,7 +872,7 @@ window.FIREBASE_CONFIG = {
     },noop));
     unsubs.push(fs.collection('pets').where('uid','==',me.uid).onSnapshot(function(q){
     petDocs={};gemCount.angel=0;gemCount.imp=0;
-    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1};gemCount[t]=(gemCount[t]||0)+1;if(t==='angel'&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
+    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x)};gemCount[t]=(gemCount[t]||0)+1;if(t==='angel'&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
     syncPet();renderInv();
   },noop));
     // 1) Presence
@@ -878,7 +886,7 @@ var onPeers=function(s){
   Object.keys(v).forEach(function(k){
     var p=v[k];
     if(k===me.uid||!p||!NAME_RE.test(String(p.n))||seen[p.n])return;
-    seen[p.n]=1;others.push({n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p)});
+    seen[p.n]=1;others.push({n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p),pl:safePl(p.pl)});
   });
   var now={};
   others.forEach(function(u){
