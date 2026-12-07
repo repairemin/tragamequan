@@ -275,7 +275,7 @@ button[hidden]{display:none}
         <div class="inv" id="trpick"></div>
       </div>
       <p class="amsg" id="trm" role="alert"></p>
-      <div class="invact"><button type="button" id="trok" hidden>OK</button><button type="button" class="out" id="trx">Hủy giao dịch</button></div>
+      <div class="invact"><button type="button" id="trok" hidden>Khóa</button><button type="button" class="out" id="trx">Hủy giao dịch</button></div>
     </div>
   </div>
 </div>
@@ -684,7 +684,7 @@ window.FIREBASE_CONFIG = {
       $('boxm').textContent=(wait?'Bạn đập ra ':'Đã nhận lại pet từ lần đập box trước: ')+GEM_TYPES[t].n+'!';
       announcePet(id,t);
     }).catch(function(err){
-      console.error(err);boxTried=0;
+      console.error(err);if(!(err&&err.code==='permission-denied'))boxTried=0;   // pet của lần đập này có thể đã đem giao dịch đi rồi, không thử lại mãi
       if(wait)$('boxm').textContent='Trúng pet nhưng chưa tạo được. Tải lại trang để thử lại.';
     }).then(boxDone);
   }
@@ -767,10 +767,10 @@ window.FIREBASE_CONFIG = {
     return up;
   }
 
-  /* ================= Giao dịch (BƯỚC 1: lời mời + bảng giao dịch, đồ CHƯA được chuyển) =================
+  /* ================= Giao dịch (cả hai bên khóa -> tự chuyển đồ, miễn phí, không giới hạn số lần) =================
      Mỗi cặp người có 1 document trades/{uidA}_{uidB}. Các hằng số phải khớp firestore.rules. */
-  var TR_MIN_LV=3,TR_INVITE_MS=120000,TR_LIFE_MS=900000,TR_N=4;
-  var trDocs={},trCur='',trGone={},trInvId='';
+  var TR_MIN_LV=3,TR_INVITE_MS=120000,TR_LIFE_MS=900000,TR_N=4,TR_MAX_PET=2;   // TR_MAX_PET phải khớp trPets trong rules
+  var trDocs={},trCur='',trGone={},trInvId='',trLast={},trPend={},trTried={},trBusy=false;
   function trTs(d,k){return d[k]&&d[k].toMillis?d[k].toMillis():0}
   function trAge(d,k){var t=trTs(d,k);return t?Date.now()-t:0}   // chưa có giờ server (đang ghi) thì coi như vừa xong
   function trKey(id,d){return id+'@'+(d?trTs(d,'c'):0)}
@@ -791,6 +791,7 @@ window.FIREBASE_CONFIG = {
     var now=Object.keys(trDocs);
     if(trCur){
       var d=trDocs[trCur];
+      if(d&&d.st==='done'){var pn=String(d.ua===me.uid?d.nb:d.na);trClose('Giao dịch với '+pn+' hoàn tất!');sys('Giao dịch với '+pn+' đã hoàn tất.','room');return}
       if(!d||d.st==='cancel'){trClose('Giao dịch đã bị hủy.');return}
       if((d.st==='open'&&trAge(d,'u')>TR_LIFE_MS)||(d.st==='invite'&&trAge(d,'u')>TR_INVITE_MS)){trCancelDoc(trCur);trClose('Giao dịch đã hết hạn.');return}
       // đang bận: từ chối lời mời khác
@@ -798,7 +799,7 @@ window.FIREBASE_CONFIG = {
         var x=trDocs[id];
         if(id!==trCur&&x.ub===me.uid&&x.st==='invite'&&trAge(x,'u')<TR_INVITE_MS&&!trGone[trKey(id,x)]){trGone[trKey(id,x)]=1;trCancelDoc(id)}
       });
-      trRender();return;
+      trRender();trTryExec(trCur);return;
     }
     var inv='',invD=null;
     now.forEach(function(id){
@@ -806,7 +807,7 @@ window.FIREBASE_CONFIG = {
       if(!trCur&&x.st==='open'&&trAge(x,'u')<TR_LIFE_MS)trCur=id;   // mở lại phiên đang dở (sau khi tải lại trang)
       else if(x.ub===me.uid&&x.st==='invite'&&trAge(x,'u')<TR_INVITE_MS&&(!invD||trTs(x,'u')>trTs(invD,'u'))){inv=id;invD=x}
     });
-    if(trCur){trInvId='';$('tinv').hidden=true;trRender();return}
+    if(trCur){trInvId='';$('tinv').hidden=true;trRender();trTryExec(trCur);return}
     if(invD){trInvId=inv;$('tinvt').textContent=String(invD.na)+' mời bạn giao dịch.';$('tinv').hidden=false}
     else{trInvId='';$('tinv').hidden=true}
   }
@@ -848,18 +849,21 @@ window.FIREBASE_CONFIG = {
   function trRender(){
     var d=trDocs[trCur];if(!d)return;
     var s=trSide(d),o=s==='a'?'b':'a',peer=String(s==='a'?d.nb:d.na);
-    var myOk=!!d['o'+s],opOk=!!d['o'+o],open=d.st==='open',locked=myOk||opOk;
+    var myOk=!!d['o'+s],opOk=!!d['o'+o],open=d.st==='open',locked=myOk;
+    var pv=trLast[trCur];
+    if(pv&&open&&d.rev>pv.rev&&pv.lk&&!myOk&&!opOk)trMsg('Bảng vừa được thay đổi nên khóa của cả hai bên đã bị hủy. Hãy xem lại rồi khóa lại.');
+    trLast[trCur]={rev:d.rev,lk:myOk||opOk};
     $('trade').hidden=false;
     $('trt').textContent='Giao dịch với '+peer;
     $('trbd').hidden=!open;
     var st=$('trs');
     if(!open)st.textContent='Đang chờ '+peer+' đồng ý...';
-    else if(myOk&&opOk)st.textContent='Cả hai đã bấm OK. (Bước 1: đồ CHƯA được chuyển, đây mới là thử bảng.)';
-    else if(myOk)st.textContent='Bạn đã bấm OK, bảng đã khóa. Đang chờ '+peer+'.';
-    else if(opOk)st.textContent=peer+' đã bấm OK, bảng đã khóa. Bạn bấm OK nếu đồng ý.';
-    else st.textContent='Đặt đồ vào các ô rồi bấm OK. Bấm vào ô của bạn để bỏ đồ ra.';
-    var ok=$('trok');ok.hidden=!open;ok.textContent=myOk?'Hủy OK':'OK';
-    $('trx').textContent=(myOk&&opOk)?'Đóng':'Hủy giao dịch';
+    else if(myOk&&opOk)st.textContent='Cả hai đã khóa. Đang thực hiện giao dịch...';
+    else if(myOk)st.textContent='Bạn đã khóa. Đang chờ '+peer+' khóa. Nếu '+peer+' đổi đồ thì khóa của cả hai sẽ bị hủy.';
+    else if(opOk)st.textContent=peer+' đã khóa. Xem kỹ đồ của '+peer+', đúng thì bấm Khóa. Nếu bạn đổi đồ thì khóa của '+peer+' bị hủy.';
+    else st.textContent='Đặt đồ vào các ô, xem đồ của '+peer+', đúng thì bấm Khóa. Cả hai cùng khóa thì giao dịch được thực hiện ngay.';
+    var ok=$('trok');ok.hidden=!open;ok.textContent=myOk?'Hủy khóa':'Khóa';
+    $('trx').textContent='Hủy giao dịch';
     if(!open)return;
     $('trh2').textContent='Của '+peer;
     var my=$('trmy'),op=$('trop'),mine=trSl(d,s),theirs=trSl(d,o);
@@ -879,21 +883,23 @@ window.FIREBASE_CONFIG = {
 
   function trWrite(d,f){
     var s=trSide(d);f['u']=trSv();f['rev']=firebase.firestore.FieldValue.increment(1);
+    f['oa']=false;f['ob']=false;   // đổi đồ là hủy khóa của cả hai bên
     trMsg('');
     fs.doc('trades/'+trCur).update(f).catch(function(e){
       console.error('trade edit lỗi:',e&&e.code);
-      trMsg('Không đổi được (bảng đã khóa, hoặc đồ không hợp lệ / pet đang gắn).');
+      trMsg('Không đổi được (đồ không hợp lệ, pet đang gắn / đang nâng cấp, hoặc giao dịch đã hết hạn).');
     });
   }
   function trAdd(x){
-    var d=trDocs[trCur];if(!d||d.st!=='open'||d['oa']||d['ob'])return;
+    var d=trDocs[trCur];if(!d||d.st!=='open'||d['o'+trSide(d)])return;
     var s=trSide(d),sl=JSON.parse(JSON.stringify(trSl(d,s))),i=-1;
     for(var k=0;k<TR_N;k++)if(!sl[k].k){i=k;break}
     if(i<0){trMsg('Hết ô trống.');return}
+    if(x.k==='pet'){var pc=0;sl.forEach(function(y){if(y.k==='pet')pc++});if(pc>=TR_MAX_PET){trMsg('Mỗi bên chỉ đặt tối đa '+TR_MAX_PET+' pet.');return}}
     sl[i]=x;var f={};f['s'+s]=sl;trWrite(d,f);
   }
   function trDel(i){
-    var d=trDocs[trCur];if(!d||d.st!=='open'||d['oa']||d['ob'])return;
+    var d=trDocs[trCur];if(!d||d.st!=='open'||d['o'+trSide(d)])return;
     var s=trSide(d),sl=JSON.parse(JSON.stringify(trSl(d,s)));
     sl[i]={k:''};var f={};f['s'+s]=sl;trWrite(d,f);
   }
@@ -903,7 +909,7 @@ window.FIREBASE_CONFIG = {
     if(!isFinite(n))n=0;
     n=Math.min(n,Math.floor(me.xen||0));
     xi.value=n||'';
-    if(d['oa']||d['ob']||n===(parseInt(d['x'+s],10)||0))return;
+    if(d['o'+s]||n===(parseInt(d['x'+s],10)||0))return;
     var f={};f['x'+s]=n;trWrite(d,f);
   }
   function trToggleOk(){
@@ -913,7 +919,7 @@ window.FIREBASE_CONFIG = {
     trMsg('');
     fs.doc('trades/'+trCur).update(f).catch(function(e){
       console.error('trade ok lỗi:',e&&e.code);
-      trMsg('Không bấm được OK (bảng vừa thay đổi, thử lại).');
+      trMsg('Không khóa được (đồ không còn hợp lệ: thiếu ngọc / Xen, pet đang gắn hoặc đang nâng cấp, hoặc bảng vừa thay đổi).');
     });
   }
   function trInvite(){
@@ -952,7 +958,40 @@ window.FIREBASE_CONFIG = {
     if(d&&(d.st==='invite'||d.st==='open'))trCancelDoc(trCur);
     trClose('');
   }
-  function trReset(){trDocs={};trCur='';trGone={};trInvId='';$('trade').hidden=true;$('tinv').hidden=true;$('tradeb').hidden=true}
+  /* ---- Thực hiện giao dịch: 1 batch duy nhất, rules kiểm tra từng số liệu nên không gian lận được ---- */
+  function trReady(d){return !!d&&d.st==='open'&&d.oa===true&&d.ob===true&&d.ra===d.rev&&d.rb===d.rev}
+  function trTryExec(id){
+    var d=trDocs[id];
+    if(!trReady(d)||trPend[id]||trBusy)return;
+    var key=id+'@'+d.rev+'@'+trTs(d,'u');
+    if(trTried[key])return;
+    trTried[key]=1;
+    var wait=(d.ua===me.uid)?0:4000;   // bên mời làm ngay; bên kia chờ 4 giây phòng khi bên mời mất mạng
+    setTimeout(function(){
+      var x=trDocs[id];
+      if(!me.uid||!trReady(x)||trPend[id]||trTs(x,'u')!==trTs(d,'u'))return;
+      trExec(id,x);
+    },wait);
+  }
+  function trExec(id,d){
+    trBusy=true;trMsg('Đang thực hiện giao dịch...',true);
+    var FV=firebase.firestore.FieldValue,sv=trSv(),bt=fs.batch();
+    var A=trSl(d,'a'),B=trSl(d,'b');
+    var cnt=function(l,k){var n=0;l.forEach(function(x){if(x.k===k)n++});return n};
+    var xa=parseInt(d.xa,10)||0,xb=parseInt(d.xb,10)||0;
+    bt.update(fs.doc('trades/'+id),{st:'done',u:sv});
+    [[d.ua,A,B,xa,xb],[d.ub,B,A,xb,xa]].forEach(function(p){   // [uid, đồ mình đưa, đồ mình nhận, Xen đưa, Xen nhận]
+      bt.update(fs.doc('inv/'+p[0]),{bless:FV.increment(cnt(p[2],'bless')-cnt(p[1],'bless')),soul:FV.increment(cnt(p[2],'soul')-cnt(p[1],'soul')),trId:id,trAt:sv});
+      bt.update(fs.doc('accounts/'+p[0]),{xen:FV.increment(p[4]-p[3]),trId:id,trAt:sv});
+    });
+    A.forEach(function(x){if(x.k==='pet')bt.update(fs.doc('pets/'+x.id),{uid:d.ub,trId:id,trAt:sv})});
+    B.forEach(function(x){if(x.k==='pet')bt.update(fs.doc('pets/'+x.id),{uid:d.ua,trId:id,trAt:sv})});
+    bt.commit().catch(function(e){
+      console.error('trade exec lỗi:',e&&e.code,e&&e.message);
+      trMsg('Không thực hiện được giao dịch (đồ không còn đủ hoặc không còn hợp lệ). Bấm Hủy khóa, kiểm tra lại đồ rồi khóa lại.');
+    }).then(function(){trBusy=false});
+  }
+  function trReset(){trDocs={};trCur='';trGone={};trInvId='';trLast={};trPend={};trTried={};trBusy=false;$('trade').hidden=true;$('tinv').hidden=true;$('tradeb').hidden=true}
   $('tradeb').addEventListener('click',trInvite);
   $('tinvy').addEventListener('click',trAccept);
   $('tinvn').addEventListener('click',trDecline);
@@ -1199,7 +1238,7 @@ window.FIREBASE_CONFIG = {
     trReset();
     ['ua','ub'].forEach(function(k){
       unsubs.push(fs.collection('trades').where(k,'==',me.uid).onSnapshot(function(q){
-        q.docChanges().forEach(function(c){if(c.type==='removed')delete trDocs[c.doc.id];else trDocs[c.doc.id]=c.doc.data()});
+        q.docChanges().forEach(function(c){if(c.type==='removed'){delete trDocs[c.doc.id];delete trPend[c.doc.id]}else{trDocs[c.doc.id]=c.doc.data();trPend[c.doc.id]=c.doc.metadata.hasPendingWrites}});
         trEval();
       },function(err){console.error('trades:',err&&err.code)}));
     });
