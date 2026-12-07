@@ -348,7 +348,12 @@ window.FIREBASE_CONFIG = {
     p.appendChild(n);
     p.appendChild(document.createTextNode(' '));
     if(x.tag){var tt=tagEl(x.tag);if(tt)p.appendChild(tt)}
-    p.appendChild(document.createTextNode(x.del&&x.by?x.text+' (bởi '+x.by+')':x.text));
+    if(x.parts){
+      x.parts.forEach(function(q){
+        if(q.c){var cs=document.createElement('span');cs.style.color=q.c;cs.textContent=q.t;p.appendChild(cs)}
+        else p.appendChild(document.createTextNode(q.t));
+      });
+    }else p.appendChild(document.createTextNode(x.del&&x.by?x.text+' (bởi '+x.by+')':x.text));
     p.appendChild(t);
     b.appendChild(p);
     m.appendChild(box(u.l,u.r));if(u.p)m.appendChild(petBox(u.p,u.pl));m.appendChild(b);
@@ -370,7 +375,7 @@ window.FIREBASE_CONFIG = {
     c=c||'room';
     var list=(convs[c]=convs[c]||[]);
     if(meta&&meta.id&&list.some(function(x){return x.id===meta.id}))return;
-    var x={u:u,text:text,mine:mine,t:time(ts),c:c,id:meta&&meta.id,del:!!(meta&&meta.del),by:(meta&&meta.by)||'',tag:(meta&&meta.tag)||''};
+    var x={u:u,text:text,mine:mine,t:time(ts),c:c,id:meta&&meta.id,del:!!(meta&&meta.del),by:(meta&&meta.by)||'',tag:(meta&&meta.tag)||'',parts:(meta&&meta.parts)||null};
     list.push(x);
     if(c===cur)draw(x);else{unread[c]=(unread[c]||0)+1;renderTabs()}
   }
@@ -385,6 +390,13 @@ window.FIREBASE_CONFIG = {
     if(!convs[c])return;
     convs[c]=convs[c].filter(function(x){return x.id!==id});
     if(c===cur)redraw();
+  }
+  var PET_COLOR={angel:'#ff6fb5',imp:'#ff3b30'};   // Angel hồng, Imp đỏ
+  function annShow(id,d){
+    var n=String(d.n),t=String(d.type);
+    if(!NAME_RE.test(n)||!PET_COLOR[t])return;
+    add({n:'Hệ thống',l:me.l},n+' vừa đập box ra '+GEM_TYPES[t].n+'!',false,'room',undefined,
+      {id:'ann_'+id,parts:[{t:n+' vừa đập box ra '},{t:GEM_TYPES[t].n,c:PET_COLOR[t]},{t:'!'}]});
   }
   function sys(text,c){add({n:'Hệ thống',l:me.l},text,false,c||cur)}
   var hintTimer=0;
@@ -526,6 +538,7 @@ window.FIREBASE_CONFIG = {
 
     /* ================= Pet + Xen ================= */
     var XEN_PER_XP=0.25,BOX_COST=100,boxBusy=false,petDocs={},petId='';
+  var lastBoxTs=null,petsLoaded=false,boxTried=0,boxWait=false,boxTimer=0;
   function petOf(ms){var r=ms%100;return r<8?'angel':r<11?'imp':''}   // phải giống petOf trong rules (Angel 8%, Imp 3%)
   function petBonus(t,lv){if(!t)return 0;lv=lv||1;return t==='imp'?5+2*lv:t==='angel'?lv:0}   // phải giống xpBonus trong rules
   function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':''}
@@ -558,22 +571,44 @@ window.FIREBASE_CONFIG = {
     var id=me.p===invSel?'':bestId(invSel);
     fs.doc('accounts/'+me.uid).update({pet:id}).catch(function(err){console.error(err);$('boxm').textContent='Không gắn được pet.'});
   });
+  function boxDone(){boxBusy=false;boxWait=false;clearTimeout(boxTimer);renderXen()}
+  // Báo cả phòng khi có người đập ra pet (id thông báo = id pet nên mỗi pet chỉ báo 1 lần)
+  function announcePet(id,t){
+    fs.doc('announce/'+id).set({n:me.n,type:t,t:firebase.firestore.FieldValue.serverTimestamp()})
+      .catch(function(err){console.error('announce lỗi:',err&&err.code)});
+  }
+  // Tính kết quả box từ lastBox mà SERVER đã xác nhận (cũng chạy khi đăng nhập để nhận lại pet của lần đập gần nhất)
+  function settleBox(){
+    if(!petsLoaded||!lastBoxTs||!me.uid)return;
+    var ms=Math.floor(lastBoxTs.toMillis());
+    if(ms<=0||ms===boxTried)return;
+    boxTried=ms;
+    var t=petOf(ms),wait=boxWait;
+    if(!t){
+      if(wait)$('boxm').textContent='Tiếc quá, không có pet trong box này. Thử lại nhé!';
+      boxDone();return;
+    }
+    var id=me.uid+'_'+ms;
+    if(petDocs[id]){boxDone();return}   // lần đập này đã có pet rồi
+    fs.doc('pets/'+id).set({uid:me.uid,type:t,x:lastBoxTs,lv:1}).then(function(){
+      $('boxm').textContent=(wait?'Bạn đập ra ':'Đã nhận lại pet từ lần đập box trước: ')+GEM_TYPES[t].n+'!';
+      announcePet(id,t);
+    }).catch(function(err){
+      console.error(err);boxTried=0;
+      if(wait)$('boxm').textContent='Trúng pet nhưng chưa tạo được. Tải lại trang để thử lại.';
+    }).then(boxDone);
+  }
   $('boxb').addEventListener('click',function(){
     if(boxBusy||!me.uid)return;
     if((me.xen||0)<BOX_COST){$('boxm').textContent='Không đủ Xen (cần '+BOX_COST+').';return}
-    var uid=me.uid,ref=fs.doc('accounts/'+uid);
-    boxBusy=true;renderXen();$('boxm').textContent='Đang đập box...';
-    ref.update({xen:firebase.firestore.FieldValue.increment(-BOX_COST),lastBox:firebase.firestore.FieldValue.serverTimestamp()})
-      .then(function(){return ref.get({source:'server'})})
-      .then(function(s){
-        var ts=s.data().lastBox,ms=Math.floor(ts.toMillis()),t=petOf(ms);
-        if(!t){$('boxm').textContent='Box rỗng, chúc may mắn lần sau!';return}
-        return fs.doc('pets/'+uid+'_'+ms).set({uid:uid,type:t,x:ts,lv:1}).then(function(){$('boxm').textContent='Bạn đập ra '+GEM_TYPES[t].n+'!'});
-      })
-      .catch(function(err){console.error(err);$('boxm').textContent='Không đập được (thiếu Xen hoặc bấm quá nhanh).'})
-      .then(function(){boxBusy=false;renderXen()});
+    boxBusy=true;boxWait=true;renderXen();$('boxm').textContent='Đang đập box...';
+    clearTimeout(boxTimer);
+    boxTimer=setTimeout(function(){
+      if(boxBusy){$('boxm').textContent='Chưa nhận được kết quả box. Tải lại trang để nhận lại nếu trúng.';boxDone()}
+    },20000);
+    fs.doc('accounts/'+me.uid).update({xen:firebase.firestore.FieldValue.increment(-BOX_COST),lastBox:firebase.firestore.FieldValue.serverTimestamp()})
+      .catch(function(err){console.error(err);$('boxm').textContent='Không đập được (thiếu Xen hoặc bấm quá nhanh).';boxDone()});
   });
-
 
   /* ================= Nâng cấp pet Angel ================= */
   var UP={2:{b:2,s:0,p:50},3:{b:3,s:0,p:50},4:{b:4,s:0,p:40},5:{b:5,s:0,p:40},6:{b:6,s:0,p:40},7:{b:7,s:1,p:30},8:{b:8,s:2,p:20},9:{b:9,s:3,p:10}};   // phải giống upRate/costB/costS trong rules
@@ -853,6 +888,7 @@ window.FIREBASE_CONFIG = {
         }
       }
       me.xen=a.xen||0;petId=a.pet?String(a.pet):'';syncPet();renderXen();
+      if(!s.metadata.hasPendingWrites&&a.lastBox&&a.lastBox.toMillis){lastBoxTs=a.lastBox;settleBox()}
       var wasMuted=me.mutedUntil>Date.now();
       me.mutedUntil=tsMs(a.mutedUntil);me.muteReason=a.muteReason?String(a.muteReason):'';
       var nowMuted=me.mutedUntil>Date.now();
@@ -865,7 +901,7 @@ window.FIREBASE_CONFIG = {
     },function(err){console.error(err)}));
 
     // 0b) Đếm ngọc trong kho
-    gemTried=0;
+    gemTried=0;lastBoxTs=null;petsLoaded=false;boxTried=0;boxWait=false;
         unsubs.push(fs.doc('inv/'+me.uid).onSnapshot(function(s){
       if(!s.exists){fs.doc('inv/'+me.uid).set({bless:0,soul:0}).catch(noop);return}
       var d=s.data();gemCount.bless=d.bless||0;gemCount.soul=d.soul||0;renderInv();
@@ -873,7 +909,7 @@ window.FIREBASE_CONFIG = {
     unsubs.push(fs.collection('pets').where('uid','==',me.uid).onSnapshot(function(q){
     petDocs={};gemCount.angel=0;gemCount.imp=0;
     q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x)};gemCount[t]=(gemCount[t]||0)+1;if(t==='angel'&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
-    syncPet();renderInv();
+    syncPet();renderInv();petsLoaded=true;settleBox();
   },noop));
     // 1) Presence
     var connRef=rtdb.ref('.info/connected');
@@ -930,6 +966,13 @@ var onPeers=function(s){
     });
 
     
+    // Thông báo pet: chỉ hiện thông báo MỚI từ lúc mình vào phòng (bỏ qua lần tải đầu)
+    var annFirst=true;
+    unsubs.push(fs.collection('announce').orderBy('t','desc').limit(5).onSnapshot(function(s){
+      if(annFirst){if(!s.metadata.fromCache)annFirst=false;return}
+      s.docChanges().forEach(function(c){if(c.type==='added')annShow(c.doc.id,c.doc.data())});
+    },function(err){console.error(err)}));
+
     var seenKey='warnSeen:'+me.uid;
     function getSeen(){try{return parseInt(localStorage.getItem(seenKey),10)||0}catch(e){return 0}}
     function setSeen(v){try{localStorage.setItem(seenKey,String(v))}catch(e){}}
