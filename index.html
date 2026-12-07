@@ -149,7 +149,7 @@ button[hidden]{display:none}
     <div id="tabs" class="tabs"></div>
     <div id="log" role="log" aria-live="polite"></div>
     <div class="hint" id="hint" role="status"></div>
-    <form id="f" autocomplete="off"><input type="text" id="in" maxlength="200" placeholder="Nhập tin nhắn..." aria-label="Tin nhắn"><button type="submit">Gửi</button></form>
+    <form id="f" autocomplete="off"><input type="text" id="in" maxlength="200" placeholder="Nhập tin nhắn..." aria-label="Tin nhắn"><button type="button" class="out" id="tradeb" hidden>Giao dịch</button><button type="submit">Gửi</button></form>
   </section>
   <aside>
     <h2>Trong phòng</h2>
@@ -247,6 +247,35 @@ button[hidden]{display:none}
       <p class="invd" id="boxm"></p>
       <p class="invd" id="xenl"></p>
       <button type="button" class="out" id="invx" style="margin-left:0">Đóng</button>
+    </div>
+  </div>
+</div>
+<div class="adm" id="tinv" hidden style="z-index:20">
+  <div class="admbox">
+    <h2>Lời mời giao dịch</h2>
+    <div class="admbody">
+      <p class="invd" id="tinvt"></p>
+      <div class="invact"><button type="button" id="tinvy">Đồng ý</button><button type="button" class="out" id="tinvn">Từ chối</button></div>
+    </div>
+  </div>
+</div>
+<div class="adm" id="trade" hidden style="z-index:20">
+  <div class="admbox" style="width:min(100%,26rem)">
+    <h2 id="trt">Giao dịch</h2>
+    <div class="admbody">
+      <p class="invd" id="trs"></p>
+      <div id="trbd" hidden>
+        <h3>Của bạn</h3>
+        <div class="inv" id="trmy"></div>
+        <p class="invd" style="display:flex;gap:.5rem;align-items:center;margin:.5rem 0"><span id="trxl">Xen</span><input type="text" id="trxin" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="0" style="flex:none;width:6rem"></p>
+        <h3 id="trh2"></h3>
+        <div class="inv" id="trop"></div>
+        <p class="invd" id="trox"></p>
+        <h3>Chọn từ kho</h3>
+        <div class="inv" id="trpick"></div>
+      </div>
+      <p class="amsg" id="trm" role="alert"></p>
+      <div class="invact"><button type="button" id="trok" hidden>OK</button><button type="button" class="out" id="trx">Hủy giao dịch</button></div>
     </div>
   </div>
 </div>
@@ -419,7 +448,7 @@ window.FIREBASE_CONFIG = {
     });
   }
   function go(c){
-    cur=c;unread[c]=0;log.textContent='';
+    cur=c;unread[c]=0;log.textContent='';$('tradeb').hidden=(c==='room');
     convs[c].forEach(function(x){draw(x)});
     renderTabs();
     var i=$('in');
@@ -591,7 +620,7 @@ window.FIREBASE_CONFIG = {
     }else d.textContent='Bấm vào một ô để xem chi tiết.';
     var u=$('invuse');u.hidden=!(sel&&!sel.gem);u.textContent=eq?'Gỡ pet':'Gắn pet';
     var mv=$('invmv');mv.hidden=!sel;mv.textContent=invMove?'Hủy di chuyển':'Di chuyển';
-    renderUp();
+    renderUp();if(trCur)trRender();
   }
   $('invmv').addEventListener('click',function(){if(selItem()){invMove=!invMove;renderInv()}});
   $('invb').addEventListener('click',function(){invSel='';invMove=false;renderInv();$('inv').hidden=false});
@@ -625,7 +654,7 @@ window.FIREBASE_CONFIG = {
   function renderXen(){
     var x=me.xen||0;
     $('xenl').textContent='Xen: '+fmtXen(x);
-    $('boxb').disabled=boxBusy||x<BOX_COST;
+    $('boxb').disabled=boxBusy||x<BOX_COST;if(trCur)trRender();
   }
   $('invuse').addEventListener('click',function(){
     var it=selItem();if(!it||it.gem||!me.uid)return;
@@ -737,6 +766,200 @@ window.FIREBASE_CONFIG = {
     }).catch(function(){me.last=0;resync()});
     return up;
   }
+
+  /* ================= Giao dịch (BƯỚC 1: lời mời + bảng giao dịch, đồ CHƯA được chuyển) =================
+     Mỗi cặp người có 1 document trades/{uidA}_{uidB}. Các hằng số phải khớp firestore.rules. */
+  var TR_MIN_LV=3,TR_INVITE_MS=120000,TR_LIFE_MS=900000,TR_N=4;
+  var trDocs={},trCur='',trGone={},trInvId='';
+  function trTs(d,k){return d[k]&&d[k].toMillis?d[k].toMillis():0}
+  function trAge(d,k){var t=trTs(d,k);return t?Date.now()-t:0}   // chưa có giờ server (đang ghi) thì coi như vừa xong
+  function trKey(id,d){return id+'@'+(d?trTs(d,'c'):0)}
+  function trEmpty(){var r=[];for(var i=0;i<TR_N;i++)r.push({k:''});return r}
+  function trSv(){return firebase.firestore.FieldValue.serverTimestamp()}
+  function trSide(d){return d.ua===me.uid?'a':'b'}
+  function trSl(d,k){var a=Array.isArray(d['s'+k])?d['s'+k]:[],r=[];for(var i=0;i<TR_N;i++)r.push(a[i]&&typeof a[i]==='object'?a[i]:{k:''});return r}
+  function trMsg(t,ok){var e=$('trm');e.textContent=t||'';e.className='amsg'+(ok?' ok':'')}
+  function trCancelDoc(id){fs.doc('trades/'+id).update({st:'cancel',u:trSv()}).catch(noop)}
+
+  function trClose(msg){
+    if(trCur)trGone[trKey(trCur,trDocs[trCur])]=1;
+    trCur='';$('trade').hidden=true;trMsg('');
+    if(msg)hint(msg);
+  }
+  function trEval(){
+    if(!me.uid)return;
+    var now=Object.keys(trDocs);
+    if(trCur){
+      var d=trDocs[trCur];
+      if(!d||d.st==='cancel'){trClose('Giao dịch đã bị hủy.');return}
+      if((d.st==='open'&&trAge(d,'u')>TR_LIFE_MS)||(d.st==='invite'&&trAge(d,'u')>TR_INVITE_MS)){trCancelDoc(trCur);trClose('Giao dịch đã hết hạn.');return}
+      // đang bận: từ chối lời mời khác
+      now.forEach(function(id){
+        var x=trDocs[id];
+        if(id!==trCur&&x.ub===me.uid&&x.st==='invite'&&trAge(x,'u')<TR_INVITE_MS&&!trGone[trKey(id,x)]){trGone[trKey(id,x)]=1;trCancelDoc(id)}
+      });
+      trRender();return;
+    }
+    var inv='',invD=null;
+    now.forEach(function(id){
+      var x=trDocs[id];if(trGone[trKey(id,x)])return;
+      if(!trCur&&x.st==='open'&&trAge(x,'u')<TR_LIFE_MS)trCur=id;   // mở lại phiên đang dở (sau khi tải lại trang)
+      else if(x.ub===me.uid&&x.st==='invite'&&trAge(x,'u')<TR_INVITE_MS&&(!invD||trTs(x,'u')>trTs(invD,'u'))){inv=id;invD=x}
+    });
+    if(trCur){trInvId='';$('tinv').hidden=true;trRender();return}
+    if(invD){trInvId=inv;$('tinvt').textContent=String(invD.na)+' mời bạn giao dịch.';$('tinv').hidden=false}
+    else{trInvId='';$('tinv').hidden=true}
+  }
+
+  function trSlotEl(x,fn){
+    var b=document.createElement('button');b.type='button';b.className='slot';
+    var im=null,label='';
+    if(x&&(x.k==='bless'||x.k==='soul')){im=gemImg(GEM_TYPES[x.k]);label=GEM_TYPES[x.k].n}
+    else if(x&&x.k==='pet'){var t=safePet(x.t)||'angel',lv=safePl(x.lv);im=petImg(t,lv);label=GEM_TYPES[t].n+' cấp '+lv}
+    if(im){
+      if(fn)b.className+=' has';
+      b.appendChild(im);b.title=label;b.setAttribute('aria-label',label);
+    }else b.setAttribute('aria-label','Ô trống');
+    if(fn)b.onclick=fn;
+    return b;
+  }
+  function trPickBtn(im,n,label,fn){
+    var b=document.createElement('button');b.type='button';b.className='slot has';
+    b.appendChild(im);var c=document.createElement('b');c.textContent=n;b.appendChild(c);
+    b.title=label;b.setAttribute('aria-label',label+', còn '+n);b.onclick=fn;return b;
+  }
+  function trPick(d,s,locked){
+    var box=$('trpick');box.textContent='';
+    if(locked)return;
+    var used={bless:0,soul:0,ids:{}};
+    trSl(d,s).forEach(function(x){if(x.k==='bless')used.bless++;else if(x.k==='soul')used.soul++;else if(x.k==='pet')used.ids[x.id]=1});
+    invItems().forEach(function(it){
+      if(it.gem){
+        var n=(gemCount[it.type]||0)-used[it.type];
+        if(n>0)box.appendChild(trPickBtn(gemImg(GEM_TYPES[it.type]),n,GEM_TYPES[it.type].n,function(){trAdd({k:it.type})}));
+      }else{
+        var free=it.ids.filter(function(id){return id!==petId&&!used.ids[id]});
+        if(free.length)box.appendChild(trPickBtn(petImg(it.type,it.lv),free.length,GEM_TYPES[it.type].n+' cấp '+it.lv,function(){trAdd({k:'pet',id:free[0],t:it.type,lv:it.lv})}));
+      }
+    });
+    if(!box.firstChild){var p=document.createElement('p');p.className='invd';p.textContent='Không còn đồ nào để đặt (pet đang gắn không giao dịch được).';box.style.display='block';box.appendChild(p)}
+    else box.style.display='';
+  }
+  function trRender(){
+    var d=trDocs[trCur];if(!d)return;
+    var s=trSide(d),o=s==='a'?'b':'a',peer=String(s==='a'?d.nb:d.na);
+    var myOk=!!d['o'+s],opOk=!!d['o'+o],open=d.st==='open',locked=myOk||opOk;
+    $('trade').hidden=false;
+    $('trt').textContent='Giao dịch với '+peer;
+    $('trbd').hidden=!open;
+    var st=$('trs');
+    if(!open)st.textContent='Đang chờ '+peer+' đồng ý...';
+    else if(myOk&&opOk)st.textContent='Cả hai đã bấm OK. (Bước 1: đồ CHƯA được chuyển, đây mới là thử bảng.)';
+    else if(myOk)st.textContent='Bạn đã bấm OK, bảng đã khóa. Đang chờ '+peer+'.';
+    else if(opOk)st.textContent=peer+' đã bấm OK, bảng đã khóa. Bạn bấm OK nếu đồng ý.';
+    else st.textContent='Đặt đồ vào các ô rồi bấm OK. Bấm vào ô của bạn để bỏ đồ ra.';
+    var ok=$('trok');ok.hidden=!open;ok.textContent=myOk?'Hủy OK':'OK';
+    $('trx').textContent=(myOk&&opOk)?'Đóng':'Hủy giao dịch';
+    if(!open)return;
+    $('trh2').textContent='Của '+peer;
+    var my=$('trmy'),op=$('trop'),mine=trSl(d,s),theirs=trSl(d,o);
+    my.textContent='';op.textContent='';
+    for(var i=0;i<TR_N;i++){
+      (function(i){
+        my.appendChild(trSlotEl(mine[i],mine[i].k&&!locked?function(){trDel(i)}:null));
+        op.appendChild(trSlotEl(theirs[i],null));
+      })(i);
+    }
+    var xi=$('trxin');xi.disabled=locked;
+    if(document.activeElement!==xi)xi.value=d['x'+s]||'';
+    $('trxl').textContent='Xen (bạn có '+Math.floor(me.xen||0)+')';
+    $('trox').textContent=peer+' đặt: '+(parseInt(d['x'+o],10)||0)+' Xen';
+    trPick(d,s,locked);
+  }
+
+  function trWrite(d,f){
+    var s=trSide(d);f['u']=trSv();f['rev']=firebase.firestore.FieldValue.increment(1);
+    trMsg('');
+    fs.doc('trades/'+trCur).update(f).catch(function(e){
+      console.error('trade edit lỗi:',e&&e.code);
+      trMsg('Không đổi được (bảng đã khóa, hoặc đồ không hợp lệ / pet đang gắn).');
+    });
+  }
+  function trAdd(x){
+    var d=trDocs[trCur];if(!d||d.st!=='open'||d['oa']||d['ob'])return;
+    var s=trSide(d),sl=JSON.parse(JSON.stringify(trSl(d,s))),i=-1;
+    for(var k=0;k<TR_N;k++)if(!sl[k].k){i=k;break}
+    if(i<0){trMsg('Hết ô trống.');return}
+    sl[i]=x;var f={};f['s'+s]=sl;trWrite(d,f);
+  }
+  function trDel(i){
+    var d=trDocs[trCur];if(!d||d.st!=='open'||d['oa']||d['ob'])return;
+    var s=trSide(d),sl=JSON.parse(JSON.stringify(trSl(d,s)));
+    sl[i]={k:''};var f={};f['s'+s]=sl;trWrite(d,f);
+  }
+  function trXen(){
+    var d=trDocs[trCur];if(!d||d.st!=='open')return;
+    var s=trSide(d),xi=$('trxin'),v=xi.value.replace(/\D/g,''),n=v?parseInt(v,10):0;
+    if(!isFinite(n))n=0;
+    n=Math.min(n,Math.floor(me.xen||0));
+    xi.value=n||'';
+    if(d['oa']||d['ob']||n===(parseInt(d['x'+s],10)||0))return;
+    var f={};f['x'+s]=n;trWrite(d,f);
+  }
+  function trToggleOk(){
+    var d=trDocs[trCur];if(!d||d.st!=='open')return;
+    var s=trSide(d),f={u:trSv()};
+    f['o'+s]=!d['o'+s];f['r'+s]=d.rev;
+    trMsg('');
+    fs.doc('trades/'+trCur).update(f).catch(function(e){
+      console.error('trade ok lỗi:',e&&e.code);
+      trMsg('Không bấm được OK (bảng vừa thay đổi, thử lại).');
+    });
+  }
+  function trInvite(){
+    if(cur==='room'||trCur||!me.uid)return;
+    if(me.l<TR_MIN_LV){hint('Cần từ level '+TR_MIN_LV+' mới giao dịch được.');return}
+    var peer=cur;
+    getUid(peer).then(function(pu){
+      if(trCur)return;
+      var id=me.uid+'_'+pu,sv=trSv();
+      var d={ua:me.uid,ub:pu,na:me.n,nb:peer,st:'invite',sa:trEmpty(),sb:trEmpty(),xa:0,xb:0,oa:false,ob:false,ra:-1,rb:-1,rev:0,c:sv,u:sv};
+      var loc={};Object.keys(d).forEach(function(k){loc[k]=d[k]});loc.c=null;loc.u=null;
+      trDocs[id]=loc;trCur=id;trMsg('');trRender();
+      return fs.doc('trades/'+id).set(d).catch(function(e){
+        console.error('trade mời lỗi:',e&&e.code);
+        delete trDocs[id];trCur='';$('trade').hidden=true;
+        hint('Chưa mời được: có thể đang có giao dịch với '+peer+', họ chưa đủ level '+TR_MIN_LV+', hoặc bạn vừa mời. Thử lại sau ít giây.');
+      });
+    }).catch(function(e){console.error(e);hint('Không tìm thấy '+peer+'.')});
+  }
+  function trAccept(){
+    var id=trInvId;if(!id)return;
+    trInvId='';$('tinv').hidden=true;trCur=id;trMsg('');trRender();
+    fs.doc('trades/'+id).update({st:'open',u:trSv()}).catch(function(e){
+      console.error('trade nhận lỗi:',e&&e.code);
+      trGone[trKey(id,trDocs[id])]=1;trCur='';$('trade').hidden=true;
+      hint('Không nhận lời được (lời mời đã hết hạn hoặc đã bị hủy).');
+    });
+  }
+  function trDecline(){
+    var id=trInvId;if(!id)return;
+    trGone[trKey(id,trDocs[id])]=1;trInvId='';$('tinv').hidden=true;trCancelDoc(id);
+  }
+  function trCancel(){
+    if(!trCur)return;
+    var d=trDocs[trCur];
+    if(d&&(d.st==='invite'||d.st==='open'))trCancelDoc(trCur);
+    trClose('');
+  }
+  function trReset(){trDocs={};trCur='';trGone={};trInvId='';$('trade').hidden=true;$('tinv').hidden=true;$('tradeb').hidden=true}
+  $('tradeb').addEventListener('click',trInvite);
+  $('tinvy').addEventListener('click',trAccept);
+  $('tinvn').addEventListener('click',trDecline);
+  $('trok').addEventListener('click',trToggleOk);
+  $('trx').addEventListener('click',trCancel);
+  $('trxin').addEventListener('change',trXen);
+  $('trxin').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();this.blur()}});
 
   /* ================= Gửi / nhận tin nhắn – Firestore ================= */
   function getUid(name){
@@ -972,6 +1195,16 @@ window.FIREBASE_CONFIG = {
     q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x)};gemCount[t]=(gemCount[t]||0)+1;if(t==='angel'&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
     petsLoaded=true;syncPet();renderInv();settleBox();
   },noop));
+    // 0c) Giao dịch: lời mời + phiên đang mở (mình là bên mời hoặc bên được mời)
+    trReset();
+    ['ua','ub'].forEach(function(k){
+      unsubs.push(fs.collection('trades').where(k,'==',me.uid).onSnapshot(function(q){
+        q.docChanges().forEach(function(c){if(c.type==='removed')delete trDocs[c.doc.id];else trDocs[c.doc.id]=c.doc.data()});
+        trEval();
+      },function(err){console.error('trades:',err&&err.code)}));
+    });
+    var trT=setInterval(trEval,5000);unsubs.push(function(){clearInterval(trT)});
+
     // 1) Presence
     var connRef=rtdb.ref('.info/connected');
     var onConn=function(s){if(s.val()===true)presence(me2p())};
@@ -1058,7 +1291,7 @@ var onPeers=function(s){
     var p=presence(null);
     me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];
     log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};closed={};$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
-    $('in').placeholder='Nhập tin nhắn...';
+    $('in').placeholder='Nhập tin nhắn...';trReset();
     $('gems').textContent='';gemCount={};invSel='';invMove=false;gemsLoaded=false;petsLoaded=false;invLayout=[];$('inv').hidden=true;renderInv();petDocs={};petId='';boxBusy=false;$('boxm').textContent='';
     rmLeave();
     return p;
