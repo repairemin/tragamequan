@@ -452,7 +452,8 @@ window.FIREBASE_CONFIG = {
     convs[c].forEach(function(x){draw(x)});
     renderTabs();
     var i=$('in');
-    i.placeholder=c==='room'?'Nhập tin nhắn...':'Nhắn riêng cho '+c+'...';i.focus();
+        i.placeholder=c==='room'?'Nhập tin nhắn...':'Nhắn riêng cho '+c+'...';i.focus();
+    trEval();
   }
   // Ghi nhớ các chat riêng đã tắt (lưu theo tài khoản, đăng nhập máy nào cũng áp dụng)
   function saveClosed(){
@@ -770,7 +771,7 @@ window.FIREBASE_CONFIG = {
   /* ================= Giao dịch (cả hai bên khóa -> tự chuyển đồ, miễn phí, không giới hạn số lần) =================
      Mỗi cặp người có 1 document trades/{uidA}_{uidB}. Các hằng số phải khớp firestore.rules. */
   var TR_MIN_LV=3,TR_INVITE_MS=120000,TR_LIFE_MS=900000,TR_N=4,TR_MAX_PET=2;   // TR_MAX_PET phải khớp trPets trong rules
-  var trDocs={},trCur='',trGone={},trInvId='',trLast={},trPend={},trTried={},trBusy=false;
+  var trDocs={},trCur='',trGone={},trInvId='',trLast={},trPend={},trTried={},trBusy=false,trNote={};
   function trTs(d,k){return d[k]&&d[k].toMillis?d[k].toMillis():0}
   function trAge(d,k){var t=trTs(d,k);return t?Date.now()-t:0}   // chưa có giờ server (đang ghi) thì coi như vừa xong
   function trKey(id,d){return id+'@'+(d?trTs(d,'c'):0)}
@@ -808,8 +809,17 @@ window.FIREBASE_CONFIG = {
       else if(x.ub===me.uid&&x.st==='invite'&&trAge(x,'u')<TR_INVITE_MS&&(!invD||trTs(x,'u')>trTs(invD,'u'))){inv=id;invD=x}
     });
     if(trCur){trInvId='';$('tinv').hidden=true;trRender();trTryExec(trCur);return}
-    if(invD){trInvId=inv;$('tinvt').textContent=String(invD.na)+' mời bạn giao dịch.';$('tinv').hidden=false}
-    else{trInvId='';$('tinv').hidden=true}
+        if(invD&&NAME_RE.test(String(invD.na))){
+      var ipn=String(invD.na),ik=trKey(inv,invD);
+      if(!trNote[ik]){   // mỗi lời mời chỉ báo 1 lần: mở tab + chấm đỏ như có tin nhắn tới
+        trNote[ik]=1;
+        if(!convs[ipn])convs[ipn]=[];
+        if(cur!==ipn)unread[ipn]=(unread[ipn]||0)+1;
+        renderTabs();
+      }
+      if(cur===ipn){trInvId=inv;$('tinvt').textContent=ipn+' mời bạn giao dịch.';$('tinv').hidden=false}
+      else{trInvId='';$('tinv').hidden=true}   // đang ở tab khác thì chưa hiện bảng
+    }else{trInvId='';$('tinv').hidden=true}
   }
 
   function trSlotEl(x,fn){
@@ -991,7 +1001,7 @@ window.FIREBASE_CONFIG = {
       trMsg('Không thực hiện được giao dịch (đồ không còn đủ hoặc không còn hợp lệ). Bấm Hủy khóa, kiểm tra lại đồ rồi khóa lại.');
     }).then(function(){trBusy=false});
   }
-  function trReset(){trDocs={};trCur='';trGone={};trInvId='';trLast={};trPend={};trTried={};trBusy=false;$('trade').hidden=true;$('tinv').hidden=true;$('tradeb').hidden=true}
+  function trReset(){trDocs={};trCur='';trGone={};trInvId='';trLast={};trPend={};trTried={};trBusy=false;trNote={};$('trade').hidden=true;$('tinv').hidden=true;$('tradeb').hidden=true}
   $('tradeb').addEventListener('click',trInvite);
   $('tinvy').addEventListener('click',trAccept);
   $('tinvn').addEventListener('click',trDecline);
