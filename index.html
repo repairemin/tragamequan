@@ -902,7 +902,7 @@ window.FIREBASE_CONFIG = {
     if((gemCount.bless||0)<c.b||(gemCount.soul||0)<c.s){$('boxm').textContent='Không đủ ngọc để nâng cấp.';return}
     var FV=firebase.firestore.FieldValue,bt=fs.batch();
     upBusy=true;renderUp();$('boxm').textContent='Đang nâng cấp...';
-    bt.update(fs.doc('inv/'+me.uid),{bless:FV.increment(-c.b),soul:FV.increment(-c.s),upPet:id});
+    var invUp={bless:FV.increment(-c.b),upPet:id};if(c.s>0)invUp.soul=FV.increment(-c.s);bt.update(fs.doc('inv/'+me.uid),invUp);
     bt.update(fs.doc('pets/'+id),{upAt:FV.serverTimestamp()});
     bt.commit().then(function(){
       setTimeout(function(){if(upBusy){upBusy=false;renderUp()}},15000);   // phòng khi chưa nhận được kết quả
