@@ -803,7 +803,7 @@ window.FIREBASE_CONFIG = {
     /* ================= Pet + Xen ================= */
     var XEN_PER_XP=0.25,BOX_COST=100,boxBusy=false,petDocs={},petId='';
   var lastBoxTs=null,petsLoaded=false,boxTried=0,boxWait=false,boxTimer=0;
-  function petOf(ms){var r=ms%100;return r<8?'angel':r<11?'imp':''}   // phải giống petOf trong rules (Angel 8%, Imp 3%)
+  function petOf(ms){var r=ms%100;return r<8?'angel':r<10?'imp':''}   // phải giống petOf trong rules (Angel 8%, Imp 2%)
   function petBonus(t,lv){if(!t)return 0;lv=lv||1;return t==='imp'?5+2*lv:t==='angel'?lv:0}   // phải giống xpBonus trong rules
   function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':''}
   function safePet(v){return GEM_TYPES[v]&&GEM_TYPES[v].pet?v:''}
