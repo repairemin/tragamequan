@@ -81,8 +81,11 @@ aside h2{margin:0;padding:.7rem 1rem .3rem;font:700 .9rem "Pixelify Sans",monosp
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .tag.smod{color:#0a8a0a;border-color:#0a8a0a}}
 :root[data-theme="light"] .tag.smod{color:#0a8a0a;border-color:#0a8a0a}
 #users li .tag{margin:0 0 0 auto}
-#users li .nm{min-width:0;display:flex;flex-direction:column;line-height:1.2}
-#users li .stt{font-size:.72rem;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#users li .nm{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.4rem;line-height:1.2}
+#users li .nm>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#users li .stt{min-width:0;font-size:.72rem;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#users li .stt::before{content:"\201C"}
+#users li .stt::after{content:"\201D"}
 #users li .stact{display:none;gap:.15rem;margin-left:auto;flex:none}
 #users li .tag+.stact{margin-left:.3rem}
 #users li:hover .stact,#users li:focus-within .stact,#users li.sel .stact{display:flex}
