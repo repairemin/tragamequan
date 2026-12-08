@@ -311,7 +311,6 @@ window.FIREBASE_CONFIG = {
   var XP_PER_MSG = 10;
   var COOLDOWN_MS = 60000;        
   var AVATAR_DIR = 'avatars/lvl'; 
-  var GIF_LEVELS = {16:1,17:1,18:1};
   var NAME_RE = /^[a-z0-9_]{3,20}$/;
   // Thông báo hệ thống hiện ở phòng chung mỗi khi có người đăng nhập
   var DEL_TEXT = '[Tin nhắn đã bị xóa]';   // phải giống hệt trong firestore.rules
@@ -346,12 +345,8 @@ window.FIREBASE_CONFIG = {
   function avatar(lv,el,role){
     role=safeRole(role);
     var img=new Image(); img.alt=ROLE_NAME[role]||('Level '+lv); img.title=img.alt;
-    var png=AVATAR_DIR+lv+'.png',gif=!ROLE_FILE[role]&&GIF_LEVELS[lv];
-    img.onerror=function(){
-    if(gif&&img.src.indexOf('.gif')>=0){gif=false;img.src=png;return}   // thiếu gif -> thử png
-    img.onerror=null;img.src=placeholder(lv,role);   // thiếu ảnh -> dùng ô màu thay thế
-    };
-    img.src=ROLE_FILE[role]||(gif?AVATAR_DIR+lv+'.gif':png);
+    img.onerror=function(){img.onerror=null;img.src=placeholder(lv,role)};   // thiếu ảnh -> dùng ô màu thay thế
+    img.src=ROLE_FILE[role]||(AVATAR_DIR+lv+'.png');
     el.textContent=''; el.appendChild(img);
   }
   function box(lv,role){var s=document.createElement('span');s.className='av';avatar(lv,s,role);return s}
