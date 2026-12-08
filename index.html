@@ -81,6 +81,16 @@ aside h2{margin:0;padding:.7rem 1rem .3rem;font:700 .9rem "Pixelify Sans",monosp
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .tag.smod{color:#0a8a0a;border-color:#0a8a0a}}
 :root[data-theme="light"] .tag.smod{color:#0a8a0a;border-color:#0a8a0a}
 #users li .tag{margin:0 0 0 auto}
+#users li .nm{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+#users li .stt{font-size:.72rem;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#users li .stact{display:none;gap:.15rem;margin-left:auto;flex:none}
+#users li .tag+.stact{margin-left:.3rem}
+#users li:hover .stact,#users li:focus-within .stact,#users li.sel .stact{display:flex}
+@media (hover:none){#users li .stact{display:flex}}
+#users .sti{padding:.2rem;line-height:0;background:none;border:1px solid transparent;color:var(--dim);border-radius:3px}
+#users .sti:hover,#users .sti:focus-visible{color:var(--amber);border-color:var(--line)}
+#users li.mine{cursor:pointer}
+.sttc{margin:.3rem 0 0;font-size:.75rem;color:var(--dim);text-align:right}
 .you .row{flex-wrap:wrap}
 button[hidden]{display:none}
 .adm{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:1rem;background:rgba(0,0,0,.55)}
@@ -132,7 +142,7 @@ button[hidden]{display:none}
   <form class="card" id="af" novalidate>
     <h2 id="at">Đăng nhập</h2>
     <p class="sub" id="as"></p>
-    <label class="fld" data-v="register">Tên tài khoản<input id="au" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20"></label>
+    <label class="fld" data-v="register">Tên tài khoản<input id="au" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="10"></label>
     <label class="fld" data-v="login register forgot">Email<input id="ae" type="email" autocomplete="email" maxlength="80"></label>
     <label class="fld" data-v="login register">Mật khẩu<input id="ap" type="password" autocomplete="current-password" maxlength="40"></label>
     <label class="fld" data-v="register">Nhập lại mật khẩu<input id="ap2" type="password" autocomplete="new-password" maxlength="40"></label>
@@ -218,6 +228,20 @@ button[hidden]{display:none}
       </form>
 
       <button type="button" class="out" id="admx" style="margin-left:0">Đóng</button>
+    </div>
+  </div>
+</div>
+<div class="adm" id="st" hidden>
+  <div class="admbox" role="dialog" aria-label="Viết stt">
+    <h2>Viết stt</h2>
+    <div class="admbody">
+      <p class="amsg" id="stm" role="alert"></p>
+      <form id="stf" class="col" autocomplete="off">
+        <input type="text" id="sti" maxlength="18" placeholder="Hôm nay bạn thế nào?" aria-label="Nội dung stt (tối đa 18 ký tự)">
+        <p class="sttc" id="stc">0/18</p>
+        <button type="submit" id="sts">Lưu stt</button>
+      </form>
+      <button type="button" class="out" id="stx" style="margin-left:0">Hủy</button>
     </div>
   </div>
 </div>
@@ -311,7 +335,9 @@ window.FIREBASE_CONFIG = {
   var XP_PER_MSG = 10;
   var COOLDOWN_MS = 60000;        
   var AVATAR_DIR = 'avatars/lvl'; 
-  var NAME_RE = /^[a-z0-9_]{3,20}$/;
+  var NAME_RE = /^[a-z0-9_]{3,20}$/;       // nhận diện tên đã có (tài khoản cũ có thể dài tới 20 ký tự)
+  var NAME_NEW_RE = /^[a-z0-9_]{3,10}$/;   // tên đăng ký mới: tối đa 10 ký tự
+  var STT_MAX = 18, STT_GAP_MS = 5000;     // stt tối đa 18 ký tự; sửa stt cách nhau >= 5 giây (khớp rules)
   // Thông báo hệ thống hiện ở phòng chung mỗi khi có người đăng nhập
   var DEL_TEXT = '[Tin nhắn đã bị xóa]';   // phải giống hệt trong firestore.rules
   var MIN_GAP_MS = 2000;       // khoảng cách tối thiểu giữa 2 tin (server chặn dưới 1 giây)
@@ -358,6 +384,7 @@ window.FIREBASE_CONFIG = {
   /* ================= Trạng thái ================= */
   var me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};
   var others=[];
+  var stat={},stSel=false,stSelT=0;   // stat: uid -> nội dung stt (nghe từ collection statuses)
   var convs={room:[]},cur='room',unread={},uidCache={};
   var started=false,unsubs=[],sessionId=0,closed={};   // closed: {tên_người: mốc_giờ_đã_tắt_chat_riêng}
   var log=$('log'),usersEl=$('users'),tabs=$('tabs');
@@ -470,13 +497,73 @@ window.FIREBASE_CONFIG = {
   function openDm(u){if(!convs[u.n])convs[u.n]=[];go(u.n)}
 
   /* ---- Danh sách người online + thanh XP ---- */
+  /* ---------- Trạng thái (stt) ---------- */
+  function cleanStt(t){return String(t==null?'':t).replace(/\s+/g,' ').trim().slice(0,STT_MAX)}
+  function svgIcon(d){
+    var ns='http://www.w3.org/2000/svg',v=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
+    v.setAttribute('viewBox','0 0 24 24');v.setAttribute('width','14');v.setAttribute('height','14');v.setAttribute('aria-hidden','true');
+    p.setAttribute('d',d);p.setAttribute('fill','currentColor');v.appendChild(p);return v;
+  }
+  var ICON_PEN='M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z';
+  var ICON_DEL='M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z';
+  function sttBtn(icon,label,fn){
+    var b=document.createElement('button');b.type='button';b.className='sti';b.title=label;b.setAttribute('aria-label',label);
+    b.appendChild(svgIcon(icon));
+    b.onclick=function(e){e.stopPropagation();fn()};
+    b.onkeydown=function(e){e.stopPropagation()};
+    return b;
+  }
+  function sttCount(){$('stc').textContent=$('sti').value.length+'/'+STT_MAX}
+  function openStt(){
+    $('sti').value=stat[me.uid]||'';sttCount();$('stm').textContent='';
+    $('st').hidden=false;$('sti').focus();$('sti').select();
+  }
+  function delStt(uid,name){
+    fs.doc('statuses/'+uid).delete().then(function(){
+      hint(uid===me.uid?'Đã xóa stt của bạn.':'Đã xóa stt của '+name+'.');
+    }).catch(function(err){console.error(err);hint('Không xóa được stt.')});
+  }
+  $('sti').addEventListener('input',sttCount);
+  $('stx').addEventListener('click',function(){$('st').hidden=true});
+  $('stf').addEventListener('submit',function(e){
+    e.preventDefault();
+    var v=cleanStt($('sti').value),m=$('stm');
+    if(!v)return void(m.textContent='Nhập nội dung stt (tối đa '+STT_MAX+' ký tự).');
+    if(Date.now()-(me.lastStt||0)<STT_GAP_MS)return void(m.textContent='Bạn sửa stt hơi nhanh, đợi vài giây rồi thử lại.');
+    $('sts').disabled=true;
+    fs.doc('statuses/'+me.uid).set({n:me.n,text:v,t:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){
+      me.lastStt=Date.now();$('st').hidden=true;hint('Đã cập nhật stt.');
+    }).catch(function(err){
+      console.error(err);
+      m.textContent=err&&err.code==='permission-denied'?'Không lưu được stt (đang bị mute/ban hoặc sửa quá nhanh).':'Không lưu được stt, thử lại sau.';
+    }).then(function(){$('sts').disabled=false});
+  });
+
   function renderUsers(){
     usersEl.textContent='';
     [me].concat(others).forEach(function(u){
       var li=document.createElement('li');
       var s=document.createElement('span');s.textContent=u.n;
-      li.appendChild(box(u.l,u.r));if(u.p)li.appendChild(petBox(u.p,u===me?me.plv:u.pl));li.appendChild(s);var tg=tagEl(u.r);if(tg)li.appendChild(tg);usersEl.appendChild(li);
-      if(u!==me){li.className='dm';li.title='Nhắn riêng';li.tabIndex=0;li.onclick=function(){openDm(u)};li.onkeydown=function(e){if(e.key==='Enter')openDm(u)}}
+      var col=document.createElement('div');col.className='nm';col.appendChild(s);
+      var tx=u.uid?(stat[u.uid]||''):'';
+      if(tx){var st=document.createElement('small');st.className='stt';st.textContent=tx;st.title=tx;col.appendChild(st)}
+      li.appendChild(box(u.l,u.r));if(u.p)li.appendChild(petBox(u.p,u===me?me.plv:u.pl));li.appendChild(col);var tg=tagEl(u.r);if(tg)li.appendChild(tg);
+      // Nút bút / thùng rác: người dùng thấy ở tên MÌNH; admin thấy thùng rác ở tên người khác đang có stt
+      var acts=[];
+      if(u===me){
+        acts.push(sttBtn(ICON_PEN,'Viết stt',openStt));
+        if(tx)acts.push(sttBtn(ICON_DEL,'Xóa stt của bạn',function(){delStt(me.uid,me.n)}));
+      }else if(me.r==='admin'&&tx&&u.uid){
+        acts.push(sttBtn(ICON_DEL,'Xóa stt của '+u.n,function(){delStt(u.uid,u.n)}));
+      }
+      if(acts.length){var w=document.createElement('div');w.className='stact';acts.forEach(function(b){w.appendChild(b)});li.appendChild(w)}
+      usersEl.appendChild(li);
+      if(u===me){
+        // Trên điện thoại không có "rê chuột": bấm vào tên mình để hiện / ẩn nút bút và thùng rác
+        li.className='mine'+(stSel?' sel':'');li.tabIndex=0;
+        var tgl=function(){stSel=!stSel;clearTimeout(stSelT);if(stSel)stSelT=setTimeout(function(){stSel=false;renderUsers()},6000);renderUsers()};
+        li.onclick=tgl;li.onkeydown=function(e){if(e.key==='Enter')tgl()};
+      }else{li.className='dm';li.title='Nhắn riêng';li.tabIndex=0;li.onclick=function(){openDm(u)};li.onkeydown=function(e){if(e.key==='Enter')openDm(u)}}
     });
     $('count').textContent=(others.length+1)+' người đang online';
   }
@@ -1265,7 +1352,7 @@ var onPeers=function(s){
   Object.keys(v).forEach(function(k){
     var p=v[k];
     if(k===me.uid||!p||!NAME_RE.test(String(p.n))||seen[p.n])return;
-    seen[p.n]=1;others.push({n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p),pl:safePl(p.pl)});
+    seen[p.n]=1;others.push({uid:k,n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p),pl:safePl(p.pl)});
   });
   var now={};
   others.forEach(function(u){
@@ -1280,6 +1367,16 @@ var onPeers=function(s){
 };
     pRef.on('value',onPeers,function(err){console.error(err)});
     unsubs.push(function(){pRef.off('value',onPeers)});
+
+    // Trạng thái (stt) của mọi người: cập nhật tức thì vào danh sách online
+    unsubs.push(fs.collection('statuses').onSnapshot(function(s){
+      s.docChanges().forEach(function(c){
+        if(c.type==='removed'){delete stat[c.doc.id];return}
+        var v=cleanStt((c.doc.data()||{}).text);
+        if(v)stat[c.doc.id]=v;else delete stat[c.doc.id];
+      });
+      renderUsers();
+    },function(err){console.error('statuses:',err&&err.code)}));
 
     // 2) Tin nhắn phòng chung
     var f2=true;
@@ -1339,7 +1436,7 @@ var onPeers=function(s){
     unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];started=false;
     var p=presence(null);
     me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];
-    log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};closed={};$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
+    log.textContent='';convs={room:[]};cur='room';unread={};uidCache={};closed={};stat={};stSel=false;$('st').hidden=true;$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
     $('in').placeholder='Nhập tin nhắn...';trReset();
     $('gems').textContent='';gemCount={};invSel='';invMove=false;gemsLoaded=false;petsLoaded=false;invLayout=[];$('inv').hidden=true;renderInv();petDocs={};petId='';boxBusy=false;$('boxm').textContent='';
     rmLeave();
@@ -1506,7 +1603,7 @@ var onPeers=function(s){
       job=api.login(em,p).then(function(r){rmSet($('rm').checked?em:'');return r}).then(enter);
     }else if(view==='register'){
       if(u.length<3)return msg('Tên tài khoản cần ít nhất 3 ký tự.');
-      if(!NAME_RE.test($('au').value)||u==='room')return msg('Tên tài khoản chỉ gồm chữ thường (a-z), số và dấu _ (3-20 ký tự).');
+      if(!NAME_NEW_RE.test($('au').value)||u==='room')return msg('Tên tài khoản chỉ gồm chữ thường (a-z), số và dấu _ (3-10 ký tự).');
       if(!okMail)return msg('Email chưa đúng định dạng.');
       if(p.length<6)return msg('Mật khẩu cần ít nhất 6 ký tự.');
       if(p!==p2)return msg('Hai mật khẩu chưa giống nhau.');
