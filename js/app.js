@@ -328,7 +328,7 @@
       me.total=s.data().total||0;renderMe(false);renderUsers();presence(me2p());
     }).catch(noop);
   }
-    var GEM_MOD = 2000, GEM_MIN_LV = 3, gemTried = 0;
+    var GEM_MOD = 50, GEM_MIN_LV = 3, gemTried = 0;
         function claimGem(ts,type){
     var FV=firebase.firestore.FieldValue,f=type==='soul'?{soul:FV.increment(1),sAt:ts}:{bless:FV.increment(1),bAt:ts};
     fs.doc('inv/'+me.uid).update(f)
@@ -519,11 +519,11 @@
   });
 
   /* ================= Nâng cấp pet Angel ================= */
-  var UP={2:{b:2,s:0,p:50},3:{b:3,s:0,p:50},4:{b:4,s:0,p:40},5:{b:5,s:0,p:40},6:{b:6,s:0,p:40},7:{b:7,s:1,p:30},8:{b:8,s:2,p:20},9:{b:9,s:3,p:10}};   // phải giống upRate/costB/costS trong rules
-  var UPI={2:{b:2,s:0,p:40},3:{b:3,s:0,p:40},4:{b:4,s:0,p:30},5:{b:5,s:0,p:30},6:{b:6,s:0,p:30},7:{b:7,s:1,p:25},8:{b:8,s:2,p:15},9:{b:9,s:3,p:8}};   // Imp: phải giống nhánh 'imp' của upRate (+ costB/costS) trong rules
+  var UP={2:{b:2,s:0,p:40},3:{b:3,s:0,p:35},4:{b:4,s:0,p:30},5:{b:5,s:0,p:25},6:{b:6,s:0,p:20},7:{b:7,s:1,p:15},8:{b:8,s:2,p:10},9:{b:9,s:3,p:6}};   // Angel: phải giống nhánh Angel của upRate (+ costB/costS) trong rules
+  var UPI={2:{b:2,s:0,p:30},3:{b:3,s:0,p:25},4:{b:4,s:0,p:20},5:{b:5,s:0,p:15},6:{b:6,s:0,p:12},7:{b:7,s:1,p:8},8:{b:8,s:2,p:5},9:{b:9,s:3,p:3}};   // Imp: phải giống nhánh 'imp' của upRate (+ costB/costS) trong rules
   function upTab(t){return t==='imp'?UPI:UP}
   var upBusy=false,upRes={};
-  function upFail(lv){return lv<=2?1:lv-1}
+  function upFail(lv){return lv}   // thất bại không rớt cấp, chỉ mất nguyên liệu
   function effLv(x){
     var lv=parseInt(x.lv,10)||1;
     if((String(x.type)!=='angel'&&String(x.type)!=='imp')||!x.upAt||!x.upAt.toMillis)return lv;
@@ -539,7 +539,7 @@
     var c=upTab(it.type)[lv+1];
     u.hidden=false;u.textContent='Nâng cấp lên cấp '+(lv+1);
     u.disabled=upBusy||(gemCount.bless||0)<c.b||(gemCount.soul||0)<c.s;
-    i.textContent='Cần '+c.b+' bless'+(c.s?' + '+c.s+' soul':'')+' · thành công '+c.p+'% · thất bại về cấp '+upFail(lv)+' (mất nguyên liệu)';
+    i.textContent='Cần '+c.b+' bless'+(c.s?' + '+c.s+' soul':'')+' · thành công '+c.p+'% · thất bại giữ nguyên cấp '+upFail(lv)+' (vẫn mất nguyên liệu)';
   }
   $('invup').addEventListener('click',function(){
     if(upBusy||!me.uid)return;
@@ -1085,7 +1085,7 @@
         var lx=Math.floor(a.lastXp.toMillis());
                 if(lx>0&&lx!==gemTried&&calc(a.total||0).l>=GEM_MIN_LV){
           if(lx%GEM_MOD<1){gemTried=lx;claimGem(a.lastXp,'bless')}
-          else if(lx%10000===1){gemTried=lx;claimGem(a.lastXp,'soul')}
+          else if(lx%250===1){gemTried=lx;claimGem(a.lastXp,'soul')}
         }
       }
       me.xen=a.xen||0;petId=a.pet?String(a.pet):'';syncPet();renderXen();
