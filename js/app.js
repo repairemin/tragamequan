@@ -11,6 +11,7 @@
   var DEL_TEXT = '[Tin nhắn đã bị xóa]';   // phải giống hệt trong firestore.rules
   var MIN_GAP_MS = 2000;       // khoảng cách tối thiểu giữa 2 tin (server chặn dưới 1 giây)
   var SAME_WINDOW_MS = 60000;  // gửi lại đúng tin vừa gửi trong 60 giây sẽ bị chặn
+  var CLOCK_LIMIT_MS = 55000;  // đồng hồ máy lệch từ mức này thì báo (rules freshTime cho phép ±60 giây)
   var RULES_TEXT = 'Nghiêm cấm sử dụng ngôn từ khiêu khích, chia rẽ, tuyên truyền, chống phá Nhà nước CHXHCN Việt Nam. Nghiêm cấm tuyên truyền các nội dung bị Nhà nước cấm, cũng như các nội dung đi ngược với thuần phong mỹ tục!!!';
 
   function need(lv){return 1000*lv*lv}   
@@ -832,6 +833,13 @@
       return (uidCache[name]=s.data().uid);
     });
   }
+  // Độ lệch đồng hồ máy so với giờ server (ms), lấy từ Realtime Database; dương = máy chạy chậm
+  var clockOff=0;
+  function clockBad(){return Math.abs(clockOff)>=CLOCK_LIMIT_MS}
+  function clockMsg(){
+    var sec=Math.round(Math.abs(clockOff)/1000);
+    return 'Đồng hồ máy bạn đang '+(clockOff>0?'chậm':'nhanh')+' khoảng '+sec+' giây so với giờ thật nên không gửi được tin. Hãy bật tự động đồng bộ ngày giờ trong cài đặt rồi tải lại trang.';
+  }
   // Mỗi tin = 1 batch gồm: tin nhắn + bản ghi limits/{uid}. Rules dùng limits để chặn spam
   // (khoảng cách tối thiểu, lặp lại đúng tin vừa gửi) và để kiểm tra mute.
   function writeMsg(col,data,conv,xp){
@@ -843,7 +851,7 @@
       console.error(err);
       removeMsg(conv,ref.id);
       if(xp){me.last=0;resync()}
-      hint(err&&err.code==='permission-denied'?'Tin nhắn bị từ chối (đang bị mute/ban, gửi quá nhanh hoặc lặp lại tin vừa gửi).':'Không gửi được tin nhắn. Thử lại sau.');
+      hint(err&&err.code==='permission-denied'?(clockBad()?clockMsg():'Tin nhắn bị từ chối (đang bị mute/ban, gửi quá nhanh hoặc lặp lại tin vừa gửi).'):'Không gửi được tin nhắn. Thử lại sau.');
     });
   }
   function sendDm(peer,text){
@@ -873,6 +881,7 @@
   function norm(t){return t.trim().toLowerCase().replace(/\s+/g,' ')}
   function canSend(v){
     var now=Date.now();
+    if(clockBad())return hint(clockMsg());
     if(me.mutedUntil>now)return hint('Bạn đang bị mute '+banWhen(me.mutedUntil)+(me.muteReason?'. Lý do: '+me.muteReason:'')+'.');
     if(now-me.lastSend<MIN_GAP_MS)return hint('Bạn gửi nhanh quá, chậm lại một chút.');
     if(norm(v)===me.lastSendText&&now-me.lastSend<SAME_WINDOW_MS)
@@ -1123,6 +1132,9 @@
     var trT=setInterval(trEval,5000);unsubs.push(function(){clearInterval(trT)});
 
     // 1) Presence
+    var offRef=rtdb.ref('.info/serverTimeOffset');
+    var onOff=function(s){clockOff=+s.val()||0};
+    offRef.on('value',onOff);unsubs.push(function(){offRef.off('value',onOff)});
     var connRef=rtdb.ref('.info/connected');
     var onConn=function(s){if(s.val()===true)presence(me2p())};
     connRef.on('value',onConn);unsubs.push(function(){connRef.off('value',onConn)});
