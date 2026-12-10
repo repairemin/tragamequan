@@ -22,7 +22,7 @@
   /* ================= Firebase ================= */
   var auth,fs,rtdb,fbErr=null;
   try{
-    if(!window.FIREBASE_CONFIG||/^DAN_/.test(String(FIREBASE_CONFIG.apiKey)))throw new Error('Chưa điền firebaseConfig ở đầu file index.html.');
+    if(!window.FIREBASE_CONFIG||/^DAN_/.test(String(FIREBASE_CONFIG.apiKey)))throw new Error('Chưa điền firebaseConfig trong file js/firebase-config.js.');
     firebase.initializeApp(FIREBASE_CONFIG);
     auth=firebase.auth();fs=firebase.firestore();rtdb=firebase.database();
   }catch(e){fbErr=e}
@@ -52,7 +52,7 @@
 
   /* ================= Trạng thái ================= */
   var me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};
-  var others=[];
+  var others=[],onlineMap={};
   var stat={},stSel=false,stSelT=0;   // stat: uid -> nội dung stt (nghe từ collection statuses)
   var convs={room:[]},cur='room',unread={},mentioned={},roomLive=false,uidCache={};
   var started=false,unsubs=[],sessionId=0,closed={};   // closed: {tên_người: mốc_giờ_đã_tắt_chat_riêng}
@@ -309,14 +309,15 @@
     xp.textContent='Level '+me.l+' · '+c.xp+'/'+n+' XP';
   }
 
-  /* ================= Presence (ai đang online) – Realtime Database ================= */
+  /* ================= Presence (ai đang online) – RTDB + Firestore online/{uid} ================= */
   function me2p(){return {n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0}}
   function presence(p){
     if(!rtdb||!me.uid)return Promise.resolve();
     var r=rtdb.ref('presence/'+me.uid);
     if(!p)return r.remove().catch(noop);
+    fs.doc('online/'+me.uid).set(p).catch(noop);
     r.onDisconnect().remove().catch(noop);
-    return r.set(p).catch(noop);
+    return r.set(true).catch(noop);
   }
 
   /* ================= Tính điểm =================
@@ -350,7 +351,7 @@
   }
   function gemImg(t){
     var im=new Image();im.alt=t.n;
-    im.onerror=function(){im.onerror=null;im.src=t.pet?petIcon(t):gemIcon(t.c)};   // thiếu ảnh -> dùng ô màu / viên ngọc SVG   // thiếu ảnh -> dùng viên ngọc SVG
+    im.onerror=function(){im.onerror=null;im.src=t.pet?petIcon(t):gemIcon(t.c)};   // thiếu ảnh -> dùng ô màu / viên ngọc SVG
     im.src=t.img;return im;
   }
 
@@ -1123,30 +1124,41 @@
     });
     var trT=setInterval(trEval,5000);unsubs.push(function(){clearInterval(trT)});
 
-    // 1) Presence
+    // 1) Presence (RTDB báo online + Firestore online/{uid} chứa thông tin đã kiểm duyệt)
     var connRef=rtdb.ref('.info/connected');
     var onConn=function(s){if(s.val()===true)presence(me2p())};
     connRef.on('value',onConn);unsubs.push(function(){connRef.off('value',onConn)});
     var pRef=rtdb.ref('presence');
-    var known=null,ann={};   // known: ai đã online ở lần trước (null = lần đầu, không báo)
-var onPeers=function(s){
-  var v=s.val()||{},seen={};others=[];
-  Object.keys(v).forEach(function(k){
-    var p=v[k];
-    if(k===me.uid||!p||!NAME_RE.test(String(p.n))||seen[p.n])return;
-    seen[p.n]=1;others.push({uid:k,n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p),pl:safePl(p.pl)});
-  });
-  var now={};
-  others.forEach(function(u){
-    now[u.n]=1;
-    // Admin/SMOD vừa vào phòng thì báo cho mọi người (tối đa 1 lần/phút mỗi người, tránh báo lặp khi rớt mạng)
-    if(known&&!known[u.n]&&ROLE_NAME[u.r]&&Date.now()-(ann[u.n]||0)>60000){
-      ann[u.n]=Date.now();add({n:'Hệ thống',l:me.l},'đã đăng nhập.',false,'room',undefined,{tag:u.r});
+    var known=null,ann={},onlineIds={};   // known: ai đã online ở lần trước (null = lần đầu, không báo)
+    function rebuildPeers(){
+      var seen={};others=[];
+      Object.keys(onlineIds).forEach(function(k){
+        var p=onlineMap[k];
+        if(k===me.uid||!p||!NAME_RE.test(String(p.n))||seen[p.n])return;
+        seen[p.n]=1;others.push({uid:k,n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p),pl:safePl(p.pl)});
+      });
+      var now={};
+      others.forEach(function(u){
+        now[u.n]=1;
+        // Admin/SMOD vừa vào phòng thì báo cho mọi người (tối đa 1 lần/phút mỗi người, tránh báo lặp khi rớt mạng)
+        if(known&&!known[u.n]&&ROLE_NAME[u.r]&&Date.now()-(ann[u.n]||0)>60000){
+          ann[u.n]=Date.now();add({n:'Hệ thống',l:me.l},'đã đăng nhập.',false,'room',undefined,{tag:u.r});
+        }
+      });
+      known=now;
+      renderUsers();
     }
-  });
-  known=now;
-  renderUsers();
-};
+    unsubs.push(fs.collection('online').onSnapshot(function(s){
+      s.docChanges().forEach(function(c){
+        if(c.type==='removed')delete onlineMap[c.doc.id];
+        else onlineMap[c.doc.id]=c.doc.data();
+      });
+      rebuildPeers();
+    },function(err){console.error('online:',err&&err.code)}));
+    var onPeers=function(s){
+      onlineIds=s.val()||{};
+      rebuildPeers();
+    };
     pRef.on('value',onPeers,function(err){console.error(err)});
     unsubs.push(function(){pRef.off('value',onPeers)});
 
@@ -1212,13 +1224,13 @@ var onPeers=function(s){
         $('warn').hidden=false;pendingW.push(d.id);
         if(d.t>max)max=d.t;
       });
-    
+      if(max>seen)setSeen(max);
     },function(err){console.error(err)}));
   }
   function stopRoom(){
     unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];started=false;
     var p=presence(null);
-    me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];
+    me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];onlineMap={};
     log.textContent='';convs={room:[]};cur='room';unread={};mentioned={};roomLive=false;mClose();clearReply();uidCache={};closed={};stat={};stSel=false;$('st').hidden=true;$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
     $('in').placeholder='Nhập tin nhắn...';trReset();
     $('gems').textContent='';gemCount={};invSel='';invMove=false;gemsLoaded=false;petsLoaded=false;invLayout=[];$('inv').hidden=true;renderInv();petDocs={};petId='';boxBusy=false;$('boxm').textContent='';
