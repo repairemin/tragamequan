@@ -891,9 +891,8 @@
         var dd={n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,text:v,t:Date.now()};
     if(reply)dd.rq=reply.id;
     clearReply();
-
-    var aw=award(v);                   // tính XP trước để gửi chung batch với tin (rules bắt buộc cùng batch)
-    writeMsg('room_msgs',dd,'room',aw);
+      var aw=award(v);                       // chỉ tính XP, chưa ghi lên server
+    writeMsg('room_msgs',dd,'room',aw);    // tin + limits + XP đi cùng 1 batch
     if(aw&&aw.up)sys('Bạn đã lên level '+me.l+'.','room');
   });
 
