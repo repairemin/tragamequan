@@ -2,7 +2,7 @@
   /* ================= Cấu hình ================= */
   var MAX_LEVEL = 18;
   var XP_PER_MSG = 10;
-  var COOLDOWN_MS = 60000;        
+  var COOLDOWN_MS = 62000;        
   var AVATAR_DIR = 'avatars/lvl'; 
   var NAME_RE = /^[a-z0-9_]{3,20}$/;       // nhận diện tên đã có (tài khoản cũ có thể dài tới 20 ký tự)
   var NAME_NEW_RE = /^[a-z0-9_]{3,10}$/;   // tên đăng ký mới: tối đa 10 ký tự
@@ -842,7 +842,7 @@
     return b.commit().catch(function(err){
       console.error(err);
       removeMsg(conv,ref.id);
-      if(xp){me.last=0;resync()}
+      if(xp){me.last=Date.now();resync()}
       hint(err&&err.code==='permission-denied'?'Tin nhắn bị từ chối (đang bị mute/ban, gửi quá nhanh hoặc lặp lại tin vừa gửi).':'Không gửi được tin nhắn. Thử lại sau.');
     });
   }
@@ -1082,6 +1082,7 @@
       if(isBanned(a)){kick(a);return}
       if(mySess&&a.sess&&a.sess!==mySess){kickSess();return}   // nơi khác vừa đăng nhập cùng tài khoản
       if(!s.metadata.hasPendingWrites&&a.lastXp&&a.lastXp.toMillis){
+        me.last=Math.max(me.last,a.lastXp.toMillis());
         var lx=Math.floor(a.lastXp.toMillis());
                 if(lx>0&&lx!==gemTried&&calc(a.total||0).l>=GEM_MIN_LV){
           if(lx%GEM_MOD<1){gemTried=lx;claimGem(a.lastXp,'bless')}
