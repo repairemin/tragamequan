@@ -1,4 +1,7 @@
 (function(){
+    /* Chặn chuột phải / kéo thả để lưu ảnh avatar, pet, ngọc (chỉ chặn thao tác thông thường; ảnh vẫn công khai trên web) */
+  document.addEventListener('contextmenu',function(e){if(e.target&&e.target.tagName==='IMG')e.preventDefault()});
+  document.addEventListener('dragstart',function(e){if(e.target&&e.target.tagName==='IMG')e.preventDefault()});
   /* ================= Cấu hình ================= */
   var MAX_LEVEL = 18;
   var XP_PER_MSG = 10;
@@ -39,7 +42,7 @@
   }
   function avatar(lv,el,role){
     role=safeRole(role);
-    var img=new Image(); img.alt=ROLE_NAME[role]||('Level '+lv); img.title=img.alt;
+    var img=new Image(); img.draggable=false; img.alt=ROLE_NAME[role]||('Level '+lv); img.title=img.alt;
     img.onerror=function(){img.onerror=null;img.src=placeholder(lv,role)};   // thiếu ảnh -> dùng ô màu thay thế
     img.src=ROLE_FILE[role]||(AVATAR_DIR+lv+'.png');
     el.textContent=''; el.appendChild(img);
@@ -389,7 +392,7 @@
     return 'data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><polygon points='8,1 14,6 8,15 2,6' fill='"+c+"'/><polygon points='8,1 14,6 8,6' fill='#fff' fill-opacity='.35'/><polygon points='2,6 8,6 8,15' fill='#000' fill-opacity='.2'/></svg>");
   }
   function gemImg(t){
-    var im=new Image();im.alt=t.n;
+    var im=new Image();im.draggable=false;im.alt=t.n;
     im.onerror=function(){im.onerror=null;im.src=t.pet?petIcon(t):gemIcon(t.c)};   // thiếu ảnh -> dùng ô màu / viên ngọc SVG
     im.src=t.img;return im;
   }
@@ -497,7 +500,7 @@
     return 'data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 12 12'><rect x='2' y='2' width='12' height='12' fill='"+t.c+"'/><rect x='2' y='2' width='12' height='3' fill='#fff' fill-opacity='.25'/><text x='8' y='13' font-size='8' font-family='monospace' font-weight='700' text-anchor='middle' fill='#1a1408'>"+t.ch+"</text></svg>");
   }
   function petImg(k,lv){
-    var T=GEM_TYPES[k],im=new Image();lv=parseInt(lv,10)||1;im.alt=T.n;im.title=T.n+((k==='angel'||k==='imp')&&lv>1?' (cấp '+lv+')':'');
+    var T=GEM_TYPES[k],im=new Image();im.draggable=false;lv=parseInt(lv,10)||1;im.alt=T.n;im.title=T.n+((k==='angel'||k==='imp')&&lv>1?' (cấp '+lv+')':'');
     if(lv>=8&&(k==='angel'||k==='imp'))im.className='pg'+Math.min(lv,9);   // hiệu ứng ánh sáng cho pet cấp 8, 9 (CSS .pg8, .pg9)
     im.onerror=function(){if(im.src.indexOf(T.img)<0){im.src=T.img;return}im.onerror=null;im.src=petIcon(T)};
     im.src=((k==='angel'||k==='imp')&&lv>1?'avatars/pet_'+k+'_'+lv+'.png':T.img);return im;
