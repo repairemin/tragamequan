@@ -180,3 +180,5 @@ button{color:#fff4dc}
   30%{transform:translate(-50%,-.4rem) scale(1)}
   100%{opacity:0;transform:translate(-50%,-3.5rem) scale(1)}
 }
+/* Không cho bôi chọn / kéo / giữ lâu để lưu ảnh avatar, pet, ngọc */
+.av img,.inv .slot img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
