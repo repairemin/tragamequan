@@ -1,10 +1,10 @@
 :root{
-  --bg:#121212; --panel:#1c1c1c; --line:#333333; --ink:#ebe6da; --dim:#9a9a9a; --amber:#e0a63f; --me:#2a2a2a;
-  color-scheme:dark; box-sizing:border-box;
+  --bg:#dcd3bf; --panel:#e9e2d0; --line:#b8ae95; --ink:#2a2418; --dim:#5e5645; --amber:#8f5c00; --me:#e6d8b2;
+  color-scheme:light; box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
 *,*::before,*::after{box-sizing:inherit}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 .app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 16rem;grid-template-rows:auto 1fr;max-width:95%;margin:0 auto}
 header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;padding:.8rem 1rem;border-bottom:1px solid var(--line)}
 h1{margin:0;font:700 1.3rem "Pixelify Sans",monospace}
@@ -161,3 +161,12 @@ img.pg9{filter:drop-shadow(0 0 5px #ff9ad5);animation:pg9 4s linear infinite}
   50%{filter:drop-shadow(0 0 9px #8fe3ff) hue-rotate(180deg) brightness(1.25)}
   100%{filter:drop-shadow(0 0 4px #ff9ad5) hue-rotate(360deg) brightness(1.1)}
 }
+/* Nền be vừa: chỉnh lại các màu cứng viết cho nền tối để đọc rõ trên nền be */
+button{color:#fff4dc}
+.dot,.ment.you{color:#fff4dc}
+.tag.admin{color:#b3361b;border-color:#b3361b}
+.tag.smod{color:#0a7a0a;border-color:#0a7a0a}
+.amsg,.hint{color:#b3361b}
+.amsg.ok{color:#1f7a34}
+.delmsg:hover{color:#b3361b;border-color:#b3361b}
+.warnbar{background:rgba(179,54,27,.12);border-bottom-color:#b3361b}
