@@ -30,7 +30,7 @@ h1{margin:0;font:700 1.3rem "Pixelify Sans",monospace}
 .sysb .t{font-weight:400}
 #warnt{font-weight:700}
 .av{flex:none;display:block;line-height:0}
-.av img{display:block;height:1.15rem;width:auto;image-rendering:pixelated}
+.av img{display:block;height:1.1rem;width:auto;image-rendering:pixelated}
 @media (max-width:480px){.av img{height:1.8rem}}
 form{display:flex;gap:.5rem;padding:.7rem 1rem;border-top:1px solid var(--line)}
 input[type=text]{flex:1;min-width:0;padding:.6rem .7rem;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px}
