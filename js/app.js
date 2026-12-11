@@ -459,6 +459,7 @@
   }
   function petImg(k,lv){
     var T=GEM_TYPES[k],im=new Image();lv=parseInt(lv,10)||1;im.alt=T.n;im.title=T.n+((k==='angel'||k==='imp')&&lv>1?' (cấp '+lv+')':'');
+    if(lv>=8&&(k==='angel'||k==='imp'))im.className='pg'+Math.min(lv,9);   // hiệu ứng ánh sáng cho pet cấp 8, 9 (CSS .pg8, .pg9)
     im.onerror=function(){if(im.src.indexOf(T.img)<0){im.src=T.img;return}im.onerror=null;im.src=petIcon(T)};
     im.src=((k==='angel'||k==='imp')&&lv>1?'avatars/pet_'+k+'_'+lv+'.png':T.img);return im;
   }
