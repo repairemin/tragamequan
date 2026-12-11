@@ -352,13 +352,21 @@
       .catch(function(e){idleBack=Date.now()+120000;console.error('idle nhịp lỗi:',e&&e.code)})
       .then(function(){idleBusy=false});
   }
+  function xpPop(n){
+    var host=document.querySelector('.chat');if(!host)return;
+    var e=document.createElement('div');e.className='xpop';e.textContent='+'+n+' XP';
+    e.style.marginLeft=(Math.round(Math.random()*40)-20)+'px';   // lệch nhẹ để các lần liên tiếp không chồng khít
+    host.appendChild(e);
+    setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e)},2000);
+  }
+
   function claimIdle(ts){
     fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(IDLE_XP),idleAt:ts})
       .then(function(){
         var before=me.l;me.total+=IDLE_XP;
         var up=calc(me.total).l>before;
         renderMe(up);if(up){renderUsers();presence(me2p())}
-        sys('Bạn nhận được '+IDLE_XP+' XP vì ở trong phòng.','room');
+        xpPop(IDLE_XP);
       })
       .catch(function(e){console.error('idle XP lỗi:',e&&e.code)});
   }
@@ -609,6 +617,7 @@
     if(!ok)return null;
     me.last=now;
     var gain=XP_PER_MSG+petBonus(me.p,me.peff||me.plv);var before=me.l;me.total+=gain;
+    xpPop(gain);
     var up=calc(me.total).l>before;
     renderMe(up);
     if(up)renderUsers();   
@@ -1159,7 +1168,7 @@
         trEval();
       },function(err){console.error('trades:',err&&err.code)}));
     });
-    var trT=setInterval(trEval,5000);unsubs.push(function(){clearInterval(trT)})
+    var trT=setInterval(trEval,5000);unsubs.push(function(){clearInterval(trT)});
         idleLast=0;idleTried=0;idleBusy=false;idleBack=0;var idleT=setInterval(idleTick,30000);unsubs.push(function(){clearInterval(idleT)});
 
 
