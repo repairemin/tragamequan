@@ -579,7 +579,7 @@
     var gain=XP_PER_MSG+petBonus(me.p,me.peff||me.plv);var before=me.l;me.total+=gain;
     var up=calc(me.total).l>before;
     renderMe(up);
-    if(up){renderUsers();presence(me2p())}
+    if(up)renderUsers();   
     return {up:up,gain:gain};
   }
 
@@ -840,7 +840,7 @@
     b.set(ref,data);
     b.set(fs.doc('limits/'+me.uid),{lastMsgAt:FV.serverTimestamp(),lastText:data.text,s:mySess});
     if(xp)b.update(fs.doc('accounts/'+me.uid),{total:FV.increment(xp.gain),xen:FV.increment(XEN_PER_XP),lastXp:FV.serverTimestamp()});
-    return b.commit().catch(function(err){
+    return b.commit().then(function(){if(xp&&xp.up)presence(me2p())}).catch(function(err){
       console.error(err);
       removeMsg(conv,ref.id);
       if(xp){me.last=Date.now();resync()}
