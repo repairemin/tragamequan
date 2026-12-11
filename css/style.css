@@ -6,8 +6,8 @@
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#ece7dc;--panel:#fbf8f1;--line:#cfc6b2;--ink:#2a2418;--dim:#6f6755;--amber:#a86d00;--me:#efe4c8;color-scheme:light}}
 :root[data-theme="light"]{--bg:#ece7dc;--panel:#fbf8f1;--line:#cfc6b2;--ink:#2a2418;--dim:#6f6755;--amber:#a86d00;--me:#efe4c8;color-scheme:light}
 *,*::before,*::after{box-sizing:inherit}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 16rem;grid-template-rows:auto 1fr;max-width:70rem;margin:0 auto}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 16rem;grid-template-rows:auto 1fr}
 header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;padding:.8rem 1rem;border-bottom:1px solid var(--line)}
 h1{margin:0;font:700 1.3rem "Pixelify Sans",monospace}
 .count{color:var(--dim);font-size:.85rem}
@@ -32,7 +32,8 @@ h1{margin:0;font:700 1.3rem "Pixelify Sans",monospace}
 .sysb .t{font-weight:400}
 #warnt{font-weight:700}
 .av{flex:none;display:block;line-height:0}
-.av img{display:block;height:1rem;width:auto;image-rendering:pixelated}
+.av img{display:block;height:2rem;width:auto;image-rendering:pixelated}
+@media (max-width:480px){.av img{height:1.6rem}}
 form{display:flex;gap:.5rem;padding:.7rem 1rem;border-top:1px solid var(--line)}
 input[type=text]{flex:1;min-width:0;padding:.6rem .7rem;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px}
 input:focus-visible,button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
@@ -77,7 +78,7 @@ aside h2{margin:0;padding:.7rem 1rem .3rem;font:700 .9rem "Pixelify Sans",monosp
 .lk{background:none;border:0;padding:0;color:var(--amber);font:inherit;cursor:pointer;text-decoration:underline}
 .amsg{min-height:1.2em;margin:.2rem 0 0;font-size:.82rem;color:#ff8a6b}
 .amsg.ok{color:#7fcf8a}
-.tag{margin-right:.35rem;padding:0 .3rem;border:1px solid var(--amber);color:var(--amber);font:700 .62rem "Pixelify Sans",monospace;border-radius:2px;vertical-align:1px;flex:none}
+.tag{margin-right:.35rem;padding:0 .3rem;border:1px solid var(--amber);color:var(--amber);font:700 .7rem "Pixelify Sans",monospace;border-radius:2px;vertical-align:1px;flex:none}
 .tag.admin{color:#ff8a6b;border-color:#ff8a6b}.tag.smod{color:#10f210;border-color:#10f210}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .tag.smod{color:#0a8a0a;border-color:#0a8a0a}}
 :root[data-theme="light"] .tag.smod{color:#0a8a0a;border-color:#0a8a0a}
