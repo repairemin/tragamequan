@@ -152,3 +152,15 @@ button[hidden]{display:none}
 .invact{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0 .6rem}
 .invact .out{margin-left:0}
 .out:disabled{opacity:.5;cursor:default}
+/* Hiệu ứng ánh sáng cho pet cấp 8, 9 */
+img.pg8{filter:drop-shadow(0 0 4px #ffd54a);animation:pg8 2.2s ease-in-out infinite}
+img.pg9{filter:drop-shadow(0 0 5px #ff9ad5);animation:pg9 4s linear infinite}
+@keyframes pg8{
+  0%,100%{filter:drop-shadow(0 0 2px #ffd54a) brightness(1)}
+  50%{filter:drop-shadow(0 0 8px #ffe58a) drop-shadow(0 0 2px #fff) brightness(1.2)}
+}
+@keyframes pg9{
+  0%{filter:drop-shadow(0 0 4px #ff9ad5) hue-rotate(0deg) brightness(1.1)}
+  50%{filter:drop-shadow(0 0 9px #8fe3ff) hue-rotate(180deg) brightness(1.25)}
+  100%{filter:drop-shadow(0 0 4px #ff9ad5) hue-rotate(360deg) brightness(1.1)}
+}
