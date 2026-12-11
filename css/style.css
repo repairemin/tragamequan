@@ -1,5 +1,5 @@
 :root{
-  --bg:#171c29; --panel:#212839; --line:#34405a; --ink:#ebe6da; --dim:#9aa3b8; --amber:#e0a63f; --me:#2b3550;
+  --bg:#121212; --panel:#1c1c1c; --line:#333333; --ink:#ebe6da; --dim:#9a9a9a; --amber:#e0a63f; --me:#2a2a2a;
   color-scheme:dark; box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
