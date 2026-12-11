@@ -26,11 +26,12 @@ h1{margin:0;font:700 1.3rem "Pixelify Sans",monospace}
 .name{font:700 .9rem "Pixelify Sans",monospace;color:var(--amber)}
 .t{color:var(--dim);font-size:.72rem;margin-left:.5rem}
 .txt{margin:0;overflow-wrap:anywhere}
-.sysb{font-weight:700}
+.sysb{font-weight:700;font-size:.88em}
+.sysb .name{font-size:.8rem}
 .sysb .t{font-weight:400}
 #warnt{font-weight:700}
 .av{flex:none;display:block;line-height:0}
-.av img{display:block;height:1.1rem;width:auto;image-rendering:pixelated}
+.av img{display:block;height:1.35rem;width:auto;image-rendering:pixelated}
 @media (max-width:480px){.av img{height:1.8rem}}
 form{display:flex;gap:.5rem;padding:.7rem 1rem;border-top:1px solid var(--line)}
 input[type=text]{flex:1;min-width:0;padding:.6rem .7rem;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:3px}
@@ -170,3 +171,12 @@ button{color:#fff4dc}
 .amsg.ok{color:#1f7a34}
 .delmsg:hover{color:#b3361b;border-color:#b3361b}
 .warnbar{background:rgba(179,54,27,.12);border-bottom-color:#b3361b}
+/* Chữ +XP nổi lên rồi mờ dần */
+.chat{position:relative}
+.xpop{position:absolute;left:50%;bottom:5.5rem;z-index:6;transform:translateX(-50%);pointer-events:none;white-space:nowrap;font:700 1.5rem "Pixelify Sans",monospace;color:var(--amber);text-shadow:0 2px 0 var(--bg),2px 0 0 var(--bg),-2px 0 0 var(--bg),0 -2px 0 var(--bg),0 0 10px rgba(143,92,0,.45);animation:xpop 1.8s ease-out forwards}
+@keyframes xpop{
+  0%{opacity:0;transform:translate(-50%,.6rem) scale(.7)}
+  15%{opacity:1;transform:translate(-50%,0) scale(1.2)}
+  30%{transform:translate(-50%,-.4rem) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-3.5rem) scale(1)}
+}
