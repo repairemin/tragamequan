@@ -336,6 +336,37 @@
       .then(function(){ sys('Bạn nhặt được '+GEM_TYPES[type].n+'!','room') })
       .catch(function(e){ console.error('GEM claim lỗi:', e.code, type) });
   }
+
+
+  /* ================= XP khi ở trong phòng (treo) =================
+     Mỗi 10 phút ghi 1 nhịp lastIdle (giờ server). Nhịp trúng (mili giây % 100 < 25) thì nhận +10 XP.
+     Các hằng số phải khớp firestore.rules. */
+  var IDLE_GAP_MS=600000,IDLE_MOD=100,IDLE_HIT=25,IDLE_XP=10;
+  var idleLast=0,idleTried=0,idleBusy=false,idleBack=0;
+  function idleTick(){
+    if(!started||!me.uid||idleBusy||me.l>=MAX_LEVEL)return;
+    var now=Date.now();
+    if(now<idleBack||now-idleLast<IDLE_GAP_MS+15000)return;
+    idleBusy=true;
+    fs.doc('accounts/'+me.uid).update({lastIdle:firebase.firestore.FieldValue.serverTimestamp()})
+      .catch(function(e){idleBack=Date.now()+120000;console.error('idle nhịp lỗi:',e&&e.code)})
+      .then(function(){idleBusy=false});
+  }
+  function claimIdle(ts){
+    fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(IDLE_XP),idleAt:ts})
+      .then(function(){
+        var before=me.l;me.total+=IDLE_XP;
+        var up=calc(me.total).l>before;
+        renderMe(up);if(up){renderUsers();presence(me2p())}
+        sys('Bạn nhận được '+IDLE_XP+' XP vì ở trong phòng.','room');
+      })
+      .catch(function(e){console.error('idle XP lỗi:',e&&e.code)});
+  }
+
+
+
+
+
     /* ================= Kho đồ ================= */
     var GEM_TYPES={
     bless:{n:'Ngọc ước nguyện',c:'#4fb5b0',img:'avatars/bless.png'},
@@ -1091,6 +1122,11 @@
           else if(lx%250===1){gemTried=lx;claimGem(a.lastXp,'soul')}
         }
       }
+            if(!s.metadata.hasPendingWrites&&a.lastIdle&&a.lastIdle.toMillis){
+        var li=Math.floor(a.lastIdle.toMillis());idleLast=a.lastIdle.toMillis();
+        var idleDone=a.idleAt&&a.idleAt.toMillis&&Math.floor(a.idleAt.toMillis())===li;
+        if(li>0&&li!==idleTried&&!idleDone&&li%IDLE_MOD<IDLE_HIT&&me.l<MAX_LEVEL){idleTried=li;claimIdle(a.lastIdle)}
+      }
       me.xen=a.xen||0;petId=a.pet?String(a.pet):'';syncPet();renderXen();
       if(!s.metadata.hasPendingWrites&&a.lastBox&&a.lastBox.toMillis){lastBoxTs=a.lastBox;settleBox()}
       var wasMuted=me.mutedUntil>Date.now();
@@ -1123,7 +1159,9 @@
         trEval();
       },function(err){console.error('trades:',err&&err.code)}));
     });
-    var trT=setInterval(trEval,5000);unsubs.push(function(){clearInterval(trT)});
+    var trT=setInterval(trEval,5000);unsubs.push(function(){clearInterval(trT)})
+        idleLast=0;idleTried=0;idleBusy=false;idleBack=0;var idleT=setInterval(idleTick,30000);unsubs.push(function(){clearInterval(idleT)});
+
 
     // 1) Presence (RTDB báo online + Firestore online/{uid} chứa thông tin đã kiểm duyệt)
     var connRef=rtdb.ref('.info/connected');
