@@ -571,7 +571,7 @@
   function upFail(lv){return lv}   // thất bại không rớt cấp, chỉ mất nguyên liệu
   function effLv(x){
     var lv=parseInt(x.lv,10)||1;
-    if((String(x.type)!=='angel'&&String(x.type)!=='imp')||!x.upAt||!x.upAt.toMillis)return lv;
+    if((String(x.type)!=='angel'&&String(x.type)!=='imp'&&String(x.type)!=='zkm')||!x.upAt||!x.upAt.toMillis)return lv;
     if(x.upDone&&x.upDone.toMillis&&x.upDone.toMillis()===x.upAt.toMillis())return lv;
     var c=upTab(String(x.type))[lv+1];if(!c)return lv;
     return Math.floor(x.upAt.toMillis())%100<c.p?lv+1:upFail(lv);
@@ -1161,7 +1161,7 @@
     },noop));
     unsubs.push(fs.collection('pets').where('uid','==',me.uid).onSnapshot(function(q){
     petDocs={};gemCount.angel=0;gemCount.imp=0;
-    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x)};gemCount[t]=(gemCount[t]||0)+1;if((t==='angel'||t==='imp')&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
+    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x)};gemCount[t]=(gemCount[t]||0)+1;if((t==='angel'||t==='imp'||t==='zkm')&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
     petsLoaded=true;syncPet();renderInv();settleBox();
   },noop));
     // 0c) Giao dịch: lời mời + phiên đang mở (mình là bên mời hoặc bên được mời)
