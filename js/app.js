@@ -490,8 +490,8 @@
     /* ================= Pet + Xen ================= */
     var XEN_PER_XP=0.25,BOX_COST=100,boxBusy=false,petDocs={},petId='';
   var lastBoxTs=null,petsLoaded=false,boxTried=0,boxWait=false,boxTimer=0;
-  function petOf(ms){var r=ms%100;return r<8?'angel':r<10?'imp':''}   // phải giống petOf trong rules (Angel 8%, Imp 2%)
-  function petBonus(t,lv){if(!t)return 0;lv=lv||1;return t==='imp'?5+2*lv:t==='angel'?lv:0}   // phải giống xpBonus trong rules
+  function petOf(ms){var r=ms%100;return r<8?'angel':r<10?'imp':r<12?'zkm':''}   
+  function petBonus(t,lv){if(!t)return 0;lv=lv||1;return t==='imp'?5+2*lv:t==='angel'?lv:0}  
   function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':''}
   function safePet(v){return GEM_TYPES[v]&&GEM_TYPES[v].pet?v:''}
   function safePl(v){v=parseInt(v,10);return v>=1&&v<=9?v:1}
@@ -565,7 +565,7 @@
   /* ================= Nâng cấp pet Angel ================= */
   var UP={2:{b:2,s:0,p:40},3:{b:3,s:0,p:35},4:{b:4,s:0,p:30},5:{b:5,s:0,p:25},6:{b:6,s:0,p:20},7:{b:7,s:1,p:15},8:{b:8,s:2,p:10},9:{b:9,s:3,p:6}};   // Angel: phải giống nhánh Angel của upRate (+ costB/costS) trong rules
   var UPI={2:{b:2,s:0,p:30},3:{b:3,s:0,p:25},4:{b:4,s:0,p:20},5:{b:5,s:0,p:15},6:{b:6,s:0,p:12},7:{b:7,s:1,p:8},8:{b:8,s:2,p:5},9:{b:9,s:3,p:3}};   // Imp: phải giống nhánh 'imp' của upRate (+ costB/costS) trong rules
-  function upTab(t){return t==='imp'?UPI:UP}
+  function upTab(t){return t==='imp'||t==='zkm'?UPI:UP}
   var upBusy=false,upRes={};
   function upFail(lv){return lv}   // thất bại không rớt cấp, chỉ mất nguyên liệu
   function effLv(x){
