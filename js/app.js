@@ -355,9 +355,9 @@
       .catch(function(e){idleBack=Date.now()+120000;console.error('idle nhịp lỗi:',e&&e.code)})
       .then(function(){idleBusy=false});
   }
-  function xpPop(n){
+  function xpPop(n,xen){
     var host=document.querySelector('.chat');if(!host)return;
-    var e=document.createElement('div');e.className='xpop';e.textContent='+'+n+' XP';
+        var e=document.createElement('div');e.className='xpop';e.textContent='+'+n+' XP'+(xen?' · +'+fmtXen(xen)+' Xen':'');
     e.style.marginLeft=(Math.round(Math.random()*40)-20)+'px';   // lệch nhẹ để các lần liên tiếp không chồng khít
     host.appendChild(e);
     setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e)},2000);
@@ -369,7 +369,7 @@
         var before=me.l;me.total+=IDLE_XP;
         var up=calc(me.total).l>before;
         renderMe(up);if(up){renderUsers();presence(me2p())}
-        xpPop(IDLE_XP);
+        xpPop(IDLE_XP,IDLE_XEN);
       })
       .catch(function(e){console.error('idle XP lỗi:',e&&e.code)});
   }
