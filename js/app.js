@@ -344,7 +344,7 @@
   /* ================= XP khi ở trong phòng (treo) =================
      Mỗi 10 phút ghi 1 nhịp lastIdle (giờ server). Nhịp trúng (mili giây % 100 < 25) thì nhận +10 XP.
      Các hằng số phải khớp firestore.rules. */
-  var IDLE_GAP_MS=600000,IDLE_MOD=100,IDLE_HIT=25,IDLE_XP=10;
+  var IDLE_GAP_MS=600000,IDLE_MOD=100,IDLE_HIT=25,IDLE_XP=10,IDLE_XEN=0.25;
   var idleLast=0,idleTried=0,idleBusy=false,idleBack=0;
   function idleTick(){
     if(!started||!me.uid||idleBusy||me.l>=MAX_LEVEL)return;
