@@ -383,7 +383,8 @@
     bless:{n:'Ngọc ước nguyện',c:'#4fb5b0',img:'avatars/bless.png'},
     soul:{n:'Ngọc Tâm Linh',c:'#a97bc0',img:'avatars/soul.png'},
     angel:{n:'Pet Angel',c:'#e8e0b0',ch:'A',img:'avatars/pet_angel.png',pet:true},
-    imp:{n:'Pet Imp',c:'#c0392b',ch:'I',img:'avatars/pet_imp.png',pet:true}
+    imp:{n:'Pet Imp',c:'#c0392b',ch:'I',img:'avatars/pet_imp.png',pet:true},
+    zkm:{n:'Pet Zakumi',c:'#d0a24a',ch:'Z',img:'avatars/pet_zkm.png',pet:true}
   };
   var GEM_ORDER=['bless','soul','angel','imp'],INV_SLOTS=16,gemCount={},invSel='';
   var invLayout=[],invMove=false,gemsLoaded=false;   // invLayout: ô i đang chứa món nào (null = ô trống)
