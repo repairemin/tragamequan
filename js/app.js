@@ -500,11 +500,11 @@
   function petIcon(t){
     return 'data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 12 12'><rect x='2' y='2' width='12' height='12' fill='"+t.c+"'/><rect x='2' y='2' width='12' height='3' fill='#fff' fill-opacity='.25'/><text x='8' y='13' font-size='8' font-family='monospace' font-weight='700' text-anchor='middle' fill='#1a1408'>"+t.ch+"</text></svg>");
   }
-  function petImg(k,lv){
-    var T=GEM_TYPES[k],im=new Image();im.draggable=false;lv=parseInt(lv,10)||1;im.alt=T.n;im.title=T.n+((k==='angel'||k==='imp')&&lv>1?' (cấp '+lv+')':'');
-    if(lv>=8&&(k==='angel'||k==='imp'))im.className='pg'+Math.min(lv,9);   // hiệu ứng ánh sáng cho pet cấp 8, 9 (CSS .pg8, .pg9)
+   function petImg(k,lv){
+    var T=GEM_TYPES[k],im=new Image();im.draggable=false;lv=parseInt(lv,10)||1;im.alt=T.n;im.title=T.n+(lv>1?' (cấp '+lv+')':'');
+    if(lv>=8)im.className='pg'+Math.min(lv,9);   // hiệu ứng ánh sáng cho pet cấp 8, 9 (CSS .pg8, .pg9)
     im.onerror=function(){if(im.src.indexOf(T.img)<0){im.src=T.img;return}im.onerror=null;im.src=petIcon(T)};
-    im.src=((k==='angel'||k==='imp')&&lv>1?'avatars/pet_'+k+'_'+lv+'.png':T.img);return im;
+    im.src=(lv>1?'avatars/pet_'+k+'_'+lv+'.png':T.img);return im;
   }
   function petBox(k,lv){var s=document.createElement('span');s.className='av';s.appendChild(petImg(k,lv));return s}   // cùng class .av nên cùng kích thước khung với avatar
   function bestId(t){var id='',b=0;Object.keys(petDocs).forEach(function(k){if(petDocs[k].t===t&&petDocs[k].lv>b){b=petDocs[k].lv;id=k}});return id}
