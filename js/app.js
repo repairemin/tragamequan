@@ -364,7 +364,7 @@
   }
 
   function claimIdle(ts){
-    fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(IDLE_XP),idleAt:ts})
+        fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(IDLE_XP),xen:firebase.firestore.FieldValue.increment(IDLE_XEN),idleAt:ts})
       .then(function(){
         var before=me.l;me.total+=IDLE_XP;
         var up=calc(me.total).l>before;
