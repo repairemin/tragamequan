@@ -578,7 +578,7 @@
   }
   function renderUp(){
     var u=$('invup'),i=$('upinfo'),it=selItem();
-    if(!it||(it.type!=='angel'&&it.type!=='imp')){u.hidden=true;i.textContent='';return}
+    if(!it||(it.type!=='angel'&&it.type!=='imp'&&it.type!=='zkm')){u.hidden=true;i.textContent='';return}
     var lv=it.lv;
     if(lv>=9){u.hidden=true;i.textContent=GEM_TYPES[it.type].n+' đã đạt cấp tối đa (9).';return}
     var c=upTab(it.type)[lv+1];
@@ -588,7 +588,7 @@
   }
   $('invup').addEventListener('click',function(){
     if(upBusy||!me.uid)return;
-    var it=selItem();if(!it||(it.type!=='angel'&&it.type!=='imp'))return;
+    var it=selItem();if(!it||(it.type!=='angel'&&it.type!=='imp'&&it.type!=='zkm'))return;
     var id=slotPetId(it),lv=it.lv,c=upTab(it.type)[lv+1];if(!c)return;
     if((gemCount.bless||0)<c.b||(gemCount.soul||0)<c.s){$('boxm').textContent='Không đủ ngọc để nâng cấp.';return}
     var FV=firebase.firestore.FieldValue,bt=fs.batch();
