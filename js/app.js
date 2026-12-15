@@ -179,7 +179,7 @@
     convs[c]=convs[c].filter(function(x){return x.id!==id});
     if(c===cur)redraw();
   }
-  var PET_COLOR={angel:'#ff6fb5',imp:'#ff3b30'};   // Angel hồng, Imp đỏ
+  var PET_COLOR={angel:'#ff6fb5',imp:'#ff3b30',zkm:'#d0a24a'};
   function annShow(id,d){
     var n=String(d.n),t=String(d.type);
     if(!NAME_RE.test(n)||!PET_COLOR[t])return;
@@ -346,10 +346,11 @@
      Các hằng số phải khớp firestore.rules. */
   var IDLE_GAP_MS=600000,IDLE_MOD=100,IDLE_HIT=25,IDLE_XP=10,IDLE_XEN=0.25;
   var idleLast=0,idleTried=0,idleBusy=false,idleBack=0;
+  function idleGapMs(){return me.p==='zkm'?600000-40000*(me.peff||me.plv||0):IDLE_GAP_MS}   // khớp idleGap() trong rules
   function idleTick(){
     if(!started||!me.uid||idleBusy||me.l>=MAX_LEVEL)return;
     var now=Date.now();
-    if(now<idleBack||now-idleLast<IDLE_GAP_MS+15000)return;
+    if(now<idleBack||now-idleLast<idleGapMs()+15000)return;
     idleBusy=true;
     fs.doc('accounts/'+me.uid).update({lastIdle:firebase.firestore.FieldValue.serverTimestamp()})
       .catch(function(e){idleBack=Date.now()+120000;console.error('idle nhịp lỗi:',e&&e.code)})
@@ -402,7 +403,7 @@
   function invItems(){
     var items=[];
     ['bless','soul'].forEach(function(k){items.push({key:k,type:k,n:gemCount[k]||0,gem:true})});
-    var grp={},order={angel:0,imp:1};
+    var grp={},order={angel:0,imp:1,zkm:2};
     Object.keys(petDocs||{}).forEach(function(id){
       var d=petDocs[id],k=d.t+':'+d.lv;
       if(!grp[k])grp[k]={key:k,type:d.t,lv:d.lv,ids:[],n:0};
@@ -493,7 +494,7 @@
   var lastBoxTs=null,petsLoaded=false,boxTried=0,boxWait=false,boxTimer=0;
   function petOf(ms){var r=ms%100;return r<8?'angel':r<10?'imp':r<12?'zkm':''}   
   function petBonus(t,lv){if(!t)return 0;lv=lv||1;return t==='imp'?5+2*lv:t==='angel'?lv:0}  
-  function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':''}
+  function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':t==='zkm'?'Nhịp treo nhanh hơn: '+(600-40*lv)+' giây/nhịp':''}
   function safePet(v){return GEM_TYPES[v]&&GEM_TYPES[v].pet?v:''}
   function safePl(v){v=parseInt(v,10);return v>=1&&v<=9?v:1}
   function fmtXen(x){return x.toFixed(2).replace('.',',')}
