@@ -1161,7 +1161,7 @@
       var d=s.data();gemCount.bless=d.bless||0;gemCount.soul=d.soul||0;gemsLoaded=true;renderInv();
     },noop));
     unsubs.push(fs.collection('pets').where('uid','==',me.uid).onSnapshot(function(q){
-    petDocs={};gemCount.angel=0;gemCount.imp=0;
+    petDocs={};gemCount.angel=0;gemCount.imp=0;gemCount.zkm=0;
     q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x)};gemCount[t]=(gemCount[t]||0)+1;if((t==='angel'||t==='imp'||t==='zkm')&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
     petsLoaded=true;syncPet();renderInv();settleBox();
   },noop));
