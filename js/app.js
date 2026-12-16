@@ -344,7 +344,7 @@
   /* ================= XP khi ở trong phòng (treo) =================
      Mỗi 10 phút ghi 1 nhịp lastIdle (giờ server). Nhịp trúng (mili giây % 100 < 25) thì nhận +10 XP.
      Các hằng số phải khớp firestore.rules. */
-  var IDLE_GAP_MS=600000,IDLE_MOD=100,IDLE_HIT=25,IDLE_XP=10,IDLE_XEN=0.25;
+  var IDLE_GAP_MS=600000,IDLE_MOD=100,IDLE_HIT=25,IDLE_XP=10,IDLE_ZKM_XP=8,IDLE_ZKM_HIT=50,IDLE_XEN=0.25;
   var idleLast=0,idleTried=0,idleBusy=false,idleBack=0;
   function idleGapMs(){return me.p==='zkm'?600000-40000*(me.peff||me.plv||0):IDLE_GAP_MS}   // khớp idleGap() trong rules
   function idleTick(){
@@ -352,7 +352,7 @@
     var now=Date.now();
     if(now<idleBack||now-idleLast<idleGapMs()+15000)return;
     idleBusy=true;
-    fs.doc('accounts/'+me.uid).update({lastIdle:firebase.firestore.FieldValue.serverTimestamp()})
+    fs.doc('accounts/'+me.uid).update({lastIdle:firebase.firestore.FieldValue.serverTimestamp(),idleLv:me.p==='zkm'?(me.peff||me.plv||0):0})
       .catch(function(e){idleBack=Date.now()+120000;console.error('idle nhịp lỗi:',e&&e.code)})
       .then(function(){idleBusy=false});
   }
@@ -364,13 +364,13 @@
     setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e)},2000);
   }
 
-  function claimIdle(ts){
-        fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(IDLE_XP),xen:firebase.firestore.FieldValue.increment(IDLE_XEN),idleAt:ts})
+  function claimIdle(ts,lv){var xp=IDLE_XP+IDLE_ZKM_XP*lv;
+    fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(xp),xen:firebase.firestore.FieldValue.increment(IDLE_XEN),idleAt:ts})
       .then(function(){
-        var before=me.l;me.total+=IDLE_XP;
+        var before=me.l;me.total+=xp;
         var up=calc(me.total).l>before;
         renderMe(up);if(up){renderUsers();presence(me2p())}
-        xpPop(IDLE_XP,IDLE_XEN);
+         xpPop(xp,IDLE_XEN);
       })
       .catch(function(e){console.error('idle XP lỗi:',e&&e.code)});
   }
@@ -496,7 +496,7 @@
   var lastBoxTs=null,petsLoaded=false,boxTried=0,boxWait=false,boxTimer=0;
   function petOf(ms){var r=ms%100;return r<8?'angel':r<10?'imp':r<12?'zkm':''}   
   function petBonus(t,lv){if(!t)return 0;lv=lv||1;return t==='imp'?5+2*lv:t==='angel'?lv:0}  
-  function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':t==='zkm'?'Nhịp treo nhanh hơn: '+(600-40*lv)+' giây/nhịp':''}
+  function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':t==='zkm'?'Treo: +'+(10+8*lv)+' XP mỗi '+(600-40*lv)+' giây, trúng 50%':''}
   function safePet(v){return GEM_TYPES[v]&&GEM_TYPES[v].pet?v:''}
   function safePl(v){v=parseInt(v,10);return v>=1&&v<=9?v:1}
   function fmtXen(x){return x.toFixed(2).replace('.',',')}
@@ -1192,7 +1192,7 @@
             if(!s.metadata.hasPendingWrites&&a.lastIdle&&a.lastIdle.toMillis){
         var li=Math.floor(a.lastIdle.toMillis());idleLast=a.lastIdle.toMillis();
         var idleDone=a.idleAt&&a.idleAt.toMillis&&Math.floor(a.idleAt.toMillis())===li;
-        if(li>0&&li!==idleTried&&!idleDone&&li%IDLE_MOD<IDLE_HIT&&me.l<MAX_LEVEL){idleTried=li;claimIdle(a.lastIdle)}
+        if(li>0&&li!==idleTried&&!idleDone&&li%IDLE_MOD<(a.idleLv>0?IDLE_ZKM_HIT:IDLE_HIT)&&me.l<MAX_LEVEL){idleTried=li;claimIdle(a.lastIdle,a.idleLv||0)}
       }
       me.xen=a.xen||0;petId=a.pet?String(a.pet):'';syncPet();renderXen();
       if(!s.metadata.hasPendingWrites&&a.lastBox&&a.lastBox.toMillis){lastBoxTs=a.lastBox;settleBox()}
