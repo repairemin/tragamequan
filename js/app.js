@@ -479,9 +479,11 @@
     if(invMove&&sel)d.textContent='Bấm vào ô muốn chuyển tới (ô trống thì dời, ô có đồ thì đổi chỗ). Bấm lại ô này để hủy.';
     else if(sel){
       var T=GEM_TYPES[sel.type];
-      d.textContent=sel.gem?T.n+' ×'+sel.n:T.n+' cấp '+sel.lv+' ×'+sel.n+' · '+petDesc(sel.type,sel.lv)+(eq?' · đang gắn':'');
+      d.textContent=sel.gem?T.n+' ×'+sel.n:T.n+' cấp '+sel.lv+' ×'+sel.n+' · '+petDesc(sel.type,sel.lv)+(eq?' · đang gắn':'')+' · Đổi ngọc: '+sellText(sel.lv);
     }else d.textContent='Bấm vào một ô để xem chi tiết.';
     var u=$('invuse');u.hidden=!(sel&&!sel.gem);u.textContent=eq?'Gỡ pet':'Gắn pet';
+    var sb=$('invsell');sb.hidden=!(sel&&!sel.gem);
+    if(!sb.hidden){var si=sellInfo(sel);sb.disabled=sellBusy||!si.id;sb.title=si.id?'':si.why}
     var mv=$('invmv');mv.hidden=!sel;mv.textContent=invMove?'Hủy di chuyển':'Di chuyển';
     renderUp();if(trCur)trRender();
   }
@@ -564,6 +566,57 @@
       .catch(function(err){console.error(err);$('boxm').textContent='Không đập được (thiếu Xen hoặc bấm quá nhanh).';boxDone()});
   });
 
+  /* ================= Đổi pet lấy ngọc =================
+     Nhận: Ngọc ước nguyện = 5 + 50% số ước nguyện đã tốn để nâng lên cấp đó (làm tròn xuống), Ngọc Tâm Linh = 50% số tâm linh đã tốn (làm tròn xuống).
+     Hai bảng dưới phải khớp refB() / refS() trong firestore.rules.
+     Pet không bị xóa thật mà đổi uid thành 'gone' (bia mộ) để không tạo lại được từ lần đập box cũ. */
+  var SELL_B=[0,5,6,7,9,12,15,18,22,27],SELL_S=[0,0,0,0,0,0,0,0,1,3],sellBusy=false;
+  function sellB(lv){return SELL_B[lv]||0}
+  function sellS(lv){return SELL_S[lv]||0}
+  function sellText(lv){var b=sellB(lv),s=sellS(lv);return b+' Ngọc ước nguyện'+(s?' + '+s+' Ngọc Tâm Linh':'')}
+  function trUsesPet(id){   // pet này đang nằm trong bảng giao dịch còn hiệu lực của mình?
+    var r=false;
+    Object.keys(trDocs).forEach(function(k){
+      var d=trDocs[k];if(!d||(d.st!=='open'&&d.st!=='invite'))return;
+      if(trAge(d,'u')>=(d.st==='open'?TR_LIFE_MS:TR_INVITE_MS))return;
+      if(d.ua!==me.uid&&d.ub!==me.uid)return;
+      trSl(d,trSide(d)).forEach(function(x){if(x.k==='pet'&&x.id===id)r=true});
+    });
+    return r;
+  }
+  // Chọn 1 con trong nhóm để đổi: không đang gắn, không chờ chốt nâng cấp, không nằm trong giao dịch
+  function sellInfo(it){
+    var why='',id='';
+    if(upBusy)return {id:'',why:'Đang nâng cấp pet, đợi xong rồi đổi.'};
+    it.ids.forEach(function(i){
+      if(id)return;
+      if(i===petId){why=why||'Pet đang gắn, hãy gỡ pet trước.';return}
+      if(petDocs[i]&&petDocs[i].pend){why='Pet đang chờ chốt nâng cấp.';return}
+      if(trUsesPet(i)){why='Pet đang nằm trong giao dịch.';return}
+      id=i;
+    });
+    return {id:id,why:why};
+  }
+  $('invsell').addEventListener('click',function(){
+    if(sellBusy||!me.uid)return;
+    var it=selItem();if(!it||it.gem)return;
+    var si=sellInfo(it);
+    if(!si.id){$('boxm').textContent=si.why||'Không đổi được pet này.';return}
+    var id=si.id,lv=petDocs[id].lv,b=sellB(lv),sl=sellS(lv),name=GEM_TYPES[it.type].n;
+    if(!window.confirm('Đổi '+name+' cấp '+lv+' lấy '+sellText(lv)+'?\nPet sẽ mất vĩnh viễn.'))return;
+    var FV=firebase.firestore.FieldValue,bt=fs.batch();
+    var iv={bless:FV.increment(b),sPet:id};if(sl>0)iv.soul=FV.increment(sl);
+    bt.update(fs.doc('inv/'+me.uid),iv);
+    bt.update(fs.doc('pets/'+id),{uid:'gone',gone:true,goneAt:FV.serverTimestamp()});
+    sellBusy=true;renderInv();$('boxm').textContent='Đang đổi pet...';
+    bt.commit().then(function(){
+      $('boxm').textContent='Đã đổi '+name+' cấp '+lv+', nhận '+sellText(lv)+'.';
+    }).catch(function(err){
+      console.error(err);$('boxm').textContent='Không đổi được pet (pet đang gắn, đang nâng cấp hoặc đang giao dịch).';
+    }).then(function(){sellBusy=false;renderInv()});
+  });
+    
+    
   /* ================= Nâng cấp pet Angel ================= */
   var UP={2:{b:2,s:0,p:40},3:{b:3,s:0,p:35},4:{b:4,s:0,p:30},5:{b:5,s:0,p:25},6:{b:6,s:0,p:20},7:{b:7,s:1,p:15},8:{b:8,s:2,p:10},9:{b:9,s:3,p:6}};   // Angel: phải giống nhánh Angel của upRate (+ costB/costS) trong rules
   var UPI={2:{b:2,s:0,p:30},3:{b:3,s:0,p:25},4:{b:4,s:0,p:20},5:{b:5,s:0,p:15},6:{b:6,s:0,p:12},7:{b:7,s:1,p:8},8:{b:8,s:2,p:5},9:{b:9,s:3,p:3}};   // Imp: phải giống nhánh 'imp' của upRate (+ costB/costS) trong rules
@@ -1162,7 +1215,7 @@
     },noop));
     unsubs.push(fs.collection('pets').where('uid','==',me.uid).onSnapshot(function(q){
     petDocs={};gemCount.angel=0;gemCount.imp=0;gemCount.zkm=0;
-    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x)};gemCount[t]=(gemCount[t]||0)+1;if((t==='angel'||t==='imp'||t==='zkm')&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
+    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x),pend:!!(x.upAt&&x.upAt.toMillis&&!(x.upDone&&x.upDone.toMillis&&x.upDone.toMillis()===x.upAt.toMillis()))};gemCount[t]=(gemCount[t]||0)+1;if((t==='angel'||t==='imp'||t==='zkm')&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
     petsLoaded=true;syncPet();renderInv();settleBox();
   },noop));
     // 0c) Giao dịch: lời mời + phiên đang mở (mình là bên mời hoặc bên được mời)
