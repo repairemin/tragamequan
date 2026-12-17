@@ -49,59 +49,64 @@
   </aside>
 </div>
 <div class="adm" id="adm" hidden>
-  <div class="admbox" role="dialog" aria-label="Quản trị">
+  <div class="admbox wide" role="dialog" aria-label="Quản trị">
     <h2 id="admt">Quản trị</h2>
     <div class="admbody">
       <p class="amsg" id="admm" role="alert"></p>
-
-      <div id="admonly" hidden>
-        <h3>Thăng SMOD</h3>
-        <form id="admf" autocomplete="off"><input type="text" id="admu" maxlength="20" placeholder="Tên tài khoản" aria-label="Tên tài khoản cần thăng SMOD"><button type="submit">Thăng</button></form>
-        <h3>SMOD hiện tại</h3>
-        <ul id="smods"></ul>
-
-        <h3>Khóa tài khoản (BAN)</h3>
-        <form id="banf" class="col" autocomplete="off">
-          <input type="text" id="banu" maxlength="20" placeholder="Tên tài khoản cần ban" aria-label="Tên tài khoản cần ban">
-          <select id="band" aria-label="Thời gian ban">
-            <option value="3600000">1 giờ</option>
-            <option value="86400000" selected>1 ngày</option>
-            <option value="604800000">7 ngày</option>
-            <option value="2592000000">30 ngày</option>
-            <option value="perm">Vĩnh viễn</option>
-          </select>
-          <input type="text" id="banr" maxlength="100" placeholder="Lý do (không bắt buộc)" aria-label="Lý do ban">
-          <button type="submit">Ban</button>
-        </form>
-        <h3>Đang bị ban</h3>
-        <ul id="bans"></ul>
+      <div class="admcols">
+        <div id="admonly" hidden>
+          <div class="admcol">
+            <h3>Thăng SMOD</h3>
+            <form id="admf" autocomplete="off"><input type="text" id="admu" maxlength="20" placeholder="Tên tài khoản" aria-label="Tên tài khoản cần thăng SMOD"><button type="submit">Thăng</button></form>
+            <h3>SMOD hiện tại</h3>
+            <ul id="smods"></ul>
+          </div>
+          <div class="admcol">
+            <h3>Khóa tài khoản (BAN)</h3>
+            <form id="banf" class="col" autocomplete="off">
+              <input type="text" id="banu" maxlength="20" placeholder="Tên tài khoản cần ban" aria-label="Tên tài khoản cần ban">
+              <select id="band" aria-label="Thời gian ban">
+                <option value="3600000">1 giờ</option>
+                <option value="86400000" selected>1 ngày</option>
+                <option value="604800000">7 ngày</option>
+                <option value="2592000000">30 ngày</option>
+                <option value="perm">Vĩnh viễn</option>
+              </select>
+              <input type="text" id="banr" maxlength="100" placeholder="Lý do (không bắt buộc)" aria-label="Lý do ban">
+              <button type="submit">Ban</button>
+            </form>
+            <h3>Đang bị ban</h3>
+            <ul id="bans"></ul>
+          </div>
+        </div>
+        <div class="admcol">
+          <h3>Mute (cấm chat tạm thời)</h3>
+          <form id="mutef" class="col" autocomplete="off">
+            <input type="text" id="muteu" maxlength="20" placeholder="Tên tài khoản cần mute" aria-label="Tên tài khoản cần mute">
+            <select id="mutet" aria-label="Thời gian mute">
+              <option value="300000">5 phút</option>
+              <option value="900000">15 phút</option>
+              <option value="3600000" selected>1 giờ</option>
+              <option value="21600000">6 giờ</option>
+              <option value="86400000">24 giờ</option>
+              <option value="604800000" class="adminopt">7 ngày</option>
+              <option value="perm" class="adminopt">Vĩnh viễn</option>
+            </select>
+            <input type="text" id="muter" maxlength="100" placeholder="Lý do (không bắt buộc)" aria-label="Lý do mute">
+            <button type="submit">Mute</button>
+          </form>
+          <h3>Đang bị mute</h3>
+          <ul id="mutes"></ul>
+        </div>
+        <div class="admcol">
+          <h3>Cảnh báo</h3>
+          <form id="warnf" class="col" autocomplete="off">
+            <input type="text" id="warnu" maxlength="20" placeholder="Tên tài khoản cần cảnh báo" aria-label="Tên tài khoản cần cảnh báo">
+            <input type="text" id="warnr" maxlength="100" placeholder="Lý do cảnh báo" aria-label="Lý do cảnh báo">
+            <button type="submit">Gửi cảnh báo</button>
+          </form>
+        </div>
       </div>
-
-      <h3>Mute (cấm chat tạm thời)</h3>
-      <form id="mutef" class="col" autocomplete="off">
-        <input type="text" id="muteu" maxlength="20" placeholder="Tên tài khoản cần mute" aria-label="Tên tài khoản cần mute">
-        <select id="mutet" aria-label="Thời gian mute">
-          <option value="300000">5 phút</option>
-          <option value="900000">15 phút</option>
-          <option value="3600000" selected>1 giờ</option>
-          <option value="21600000">6 giờ</option>
-          <option value="86400000">24 giờ</option>
-          <option value="604800000" class="adminopt">7 ngày</option>
-          <option value="perm" class="adminopt">Vĩnh viễn</option>
-        </select>
-        <input type="text" id="muter" maxlength="100" placeholder="Lý do (không bắt buộc)" aria-label="Lý do mute">
-        <button type="submit">Mute</button>
-      </form>
-      <h3>Đang bị mute</h3>
-      <ul id="mutes"></ul>
-
-      <h3>Cảnh báo</h3>
-      <form id="warnf" class="col" autocomplete="off">
-        <input type="text" id="warnu" maxlength="20" placeholder="Tên tài khoản cần cảnh báo" aria-label="Tên tài khoản cần cảnh báo">
-        <input type="text" id="warnr" maxlength="100" placeholder="Lý do cảnh báo" aria-label="Lý do cảnh báo">
-        <button type="submit">Gửi cảnh báo</button>
-      </form>
-
       <button type="button" class="out" id="admx" style="margin-left:0">Đóng</button>
     </div>
   </div>
@@ -136,16 +141,20 @@
   </div>
 </div>
 <div class="adm" id="inv" hidden>
-  <div class="admbox" role="dialog" aria-label="Kho đồ">
+  <div class="admbox wide" role="dialog" aria-label="Kho đồ">
     <h2>Kho đồ</h2>
-    <div class="admbody">
-      <div class="inv" id="invgrid"></div>
-      <p class="invd" id="invd">Bấm vào một ô để xem chi tiết.</p>
-    <div class="invact"><button type="button" class="out" id="invuse" hidden>Gắn pet</button><button type="button" class="out" id="invup" hidden>Nâng cấp</button><button type="button" class="out" id="invsell" hidden>Đổi ngọc</button><button type="button" class="out" id="invmv" hidden>Di chuyển</button><button type="button" class="out" id="boxb">Đập box (100 Xen)</button></div>
-      <p class="invd" id="upinfo"></p>
-      <p class="invd" id="boxm"></p>
-      <p class="invd" id="xenl"></p>
-      <button type="button" class="out" id="invx" style="margin-left:0">Đóng</button>
+    <div class="admbody invwrap">
+      <div>
+        <div class="inv" id="invgrid"></div>
+        <p class="invd" id="xenl"></p>
+      </div>
+      <div class="invside">
+        <p class="invd" id="invd">Bấm vào một ô để xem chi tiết.</p>
+        <div class="invact"><button type="button" class="out" id="invuse" hidden>Gắn pet</button><button type="button" class="out" id="invup" hidden>Nâng cấp</button><button type="button" class="out" id="invsell" hidden>Đổi ngọc</button><button type="button" class="out" id="invmv" hidden>Di chuyển</button><button type="button" class="out" id="boxb">Đập box (100 Xen)</button></div>
+        <p class="invd" id="upinfo"></p>
+        <p class="invd" id="boxm"></p>
+        <button type="button" class="out" id="invx" style="margin-left:0">Đóng</button>
+      </div>
     </div>
   </div>
 </div>
