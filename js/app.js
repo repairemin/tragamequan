@@ -575,7 +575,7 @@
     var FV=firebase.firestore.FieldValue,bt=fs.batch();
     bt.update(fs.doc('pets/'+id),{uid:'gone',gone:true,goneAt:FV.serverTimestamp()});
     bt.update(fs.doc('inv/'+me.uid),{bless:FV.increment(b),soul:FV.increment(s),sPet:id});
-    bt.commit().then(function(){$('boxm').textContent='Đã đổi '+GEM_TYPES[it.type].n+' cấp '+it.lv+' lấy '+txt+'.'})
+    bt.commit()
       .catch(function(err){console.error(err);$('boxm').textContent='Không đổi được (pet đang gắn, đang nâng cấp, hoặc bấm quá nhanh).'})
       .then(function(){sellBusy=false;renderInv()});
   }
@@ -591,7 +591,7 @@
     }
     sellArm=0;sellKey='';sellBusy=true;renderInv();
     var FV=firebase.firestore.FieldValue,sv=FRAME_SELL[frameGroup(k)],f={bless:FV.increment(sv.b),soul:FV.increment(sv.s),sK:k};f[k]=FV.increment(-1);
-    fs.doc('inv/'+me.uid).update(f).then(function(){$('boxm').textContent='Đã đổi '+GEM_TYPES[k].n+' lấy '+sellText(k)+'.'})
+    fs.doc('inv/'+me.uid).update(f)
       .catch(function(err){console.error(err);$('boxm').textContent='Không đổi được (khung đang gắn, đã hết, hoặc bấm quá nhanh).'})
       .then(function(){sellBusy=false;renderInv()});
   });
@@ -740,7 +740,6 @@
     var win=Math.floor(x.upAt.toMillis())%100<c.p,to=win?from+1:upFail(from);
     fs.doc('pets/'+id).update({lv:to,upDone:x.upAt}).then(function(){
       upShow={id:id,type:String(x.type),from:from,to:to,win:win};if(!upId)upId=id;
-      $('boxm').textContent=win?'Thành công! '+GEM_TYPES[String(x.type)].n+' lên cấp '+to+'.':(to===from?'Thất bại, pet giữ nguyên cấp '+to+'.':'Thất bại, pet xuống cấp '+to+'.');
       if(win)sys(GEM_TYPES[String(x.type)].n+' của bạn đã lên cấp '+to+'!','room');
     }).catch(function(err){console.error(err);$('boxm').textContent='Không chốt được kết quả nâng cấp. Đăng nhập lại để chốt lại.'})
     .then(function(){upRes[id]=0;upBusy=false;renderUp()});
