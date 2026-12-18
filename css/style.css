@@ -186,3 +186,31 @@ button{color:#fff4dc}
 .av img.frm{position:absolute;left:50%;top:50%;width:109.3%;height:auto;max-width:none;transform:translate(-50%,-50%);image-rendering:auto;pointer-events:none}
 .inv .slot img.fthumb{width:88%;image-rendering:auto}
 
+
+/* Tab dưới cùng của kho + bảng nâng cấp */
+.invtabs{display:flex;gap:.3rem;margin:.8rem 0 .6rem;padding-top:.6rem;border-top:2px solid var(--line)}
+.invtabs button{flex:1;padding:.45rem .5rem;font-size:.9rem;color:var(--dim);background:transparent;border:2px solid var(--line)}
+.invtabs button.on{color:#fff4dc;background:var(--amber);border-color:var(--amber)}
+.upbox{display:flex;align-items:flex-start;gap:.3rem}
+.upc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:.2rem}
+.upc small{font-size:.65rem;color:var(--dim);white-space:nowrap}
+.upsym{flex:none;align-self:center;margin-top:-1rem;font:700 1rem "Pixelify Sans",monospace;color:var(--dim)}
+.upbox .slot{position:relative;width:100%;aspect-ratio:1;padding:0;display:grid;place-items:center;background:var(--bg);border:2px solid var(--line);border-radius:0;box-shadow:inset 0 2px 0 rgba(0,0,0,.25);cursor:default;color:var(--dim)}
+.upbox .slot.has{cursor:pointer}
+.upbox .slot img{width:62%;height:auto;image-rendering:pixelated;-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
+.upbox .slot b{position:absolute;right:.2rem;bottom:.1rem;font:700 .75rem "Pixelify Sans",monospace;color:var(--ink);text-shadow:0 1px 0 var(--bg),1px 0 0 var(--bg),-1px 0 0 var(--bg),0 -1px 0 var(--bg)}
+.upbox .slot.lack b{color:#b3361b}
+.upbox .slot.dim img{opacity:.35}
+.upbox .slot .q{font:700 1.6rem "Pixelify Sans",monospace;color:var(--dim)}
+.upbox .slot.busy .q{animation:upblink .6s steps(2) infinite}
+@keyframes upblink{50%{opacity:.25}}
+.upbox .slot.win{border-color:var(--amber);animation:upwin 1.4s ease-out}
+.upbox .slot.bad img{filter:grayscale(1);opacity:.6}
+@keyframes upwin{
+  0%{box-shadow:inset 0 2px 0 rgba(0,0,0,.25),0 0 0 rgba(224,166,63,0);transform:scale(.9)}
+  30%{box-shadow:inset 0 2px 0 rgba(0,0,0,.25),0 0 16px 4px rgba(224,166,63,.9);transform:scale(1.12)}
+  100%{box-shadow:inset 0 2px 0 rgba(0,0,0,.25),0 0 6px 1px rgba(224,166,63,.5);transform:scale(1)}
+}
+.inv .slot i.eqb{position:absolute;left:.2rem;top:.1rem;font:700 .6rem "Pixelify Sans",monospace;font-style:normal;color:var(--amber)}
+#upinfo.ok{color:#1f7a34}
+#upinfo.no{color:#b3361b}
