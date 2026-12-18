@@ -495,6 +495,8 @@
     else if(sel){
       var T=GEM_TYPES[sel.type];
       d.textContent=sel.frame?T.n+' ×'+sel.n+' · Nhóm '+frameGroup(sel.type)+(eqf?' · đang gắn':''):sel.gem?T.n+' ×'+sel.n:T.n+' cấp '+sel.lv+' ×'+sel.n+' · '+petDesc(sel.type,sel.lv)+(eq?' · đang gắn':'');
+      if(sel.frame)d.textContent+=' · Đổi ngọc: '+sellText(sel.type)+' (khung đang gắn giữ lại 1 cái)';
+      else if(!sel.gem)d.textContent+=' · Đổi ngọc: '+SELL_B[sel.lv]+' ước nguyện'+(SELL_S[sel.lv]?' + '+SELL_S[sel.lv]+' tâm linh':'')+' (pet đang gắn không đổi được)';
     }else d.textContent='Bấm vào một ô để xem chi tiết.';
     var u=$('invuse');u.hidden=!sel||(sel.gem&&!sel.frame);u.textContent=sel&&sel.frame?(eqf?'Gỡ khung':'Gắn khung'):(eq?'Gỡ pet':'Gắn pet');
     var sb=$('invsell'),canSell=!!(sel&&(sel.frame||!sel.gem));sb.hidden=!canSell;
@@ -503,7 +505,7 @@
     renderUp();if(trCur)trRender();
   }
   $('invmv').addEventListener('click',function(){if(selItem()){invMove=!invMove;renderInv()}});
-  $('invb').addEventListener('click',function(){invSel='';invMove=false;renderInv();$('inv').hidden=false});
+  $('invb').addEventListener('click',function(){invSel='';invMove=false;setInvTab(1);renderInv();$('inv').hidden=false});
   $('invx').addEventListener('click',function(){$('inv').hidden=true});
 
     /* ================= Pet + Xen ================= */
@@ -657,24 +659,71 @@
     var c=upTab(String(x.type))[lv+1];if(!c)return lv;
     return Math.floor(x.upAt.toMillis())%100<c.p?lv+1:upFail(lv);
   }
-  function renderUp(){
-    var u=$('invup'),i=$('upinfo'),it=selItem();
-    if(it&&it.frame){u.hidden=true;i.textContent='Đổi ngọc: '+sellText(it.type)+' cho mỗi khung. Khung đang gắn thì giữ lại 1 cái, không đổi hay giao dịch được.';return}
-    if(!it||(it.type!=='angel'&&it.type!=='imp'&&it.type!=='zkm')){u.hidden=true;i.textContent='';return}
-    var lv=it.lv;
-    if(lv>=9){u.hidden=true;i.textContent=GEM_TYPES[it.type].n+' đã đạt cấp tối đa (9). Đổi ngọc: '+SELL_B[9]+' ước nguyện + '+SELL_S[9]+' tâm linh cho mỗi con (pet đang gắn thì không đổi được).';return}
-    var c=upTab(it.type)[lv+1];
-    u.hidden=false;u.textContent='Nâng cấp lên cấp '+(lv+1);
-    u.disabled=upBusy||(gemCount.bless||0)<c.b||(gemCount.soul||0)<c.s;
-    i.textContent='Đổi ngọc: '+SELL_B[lv]+' ước nguyện'+(SELL_S[lv]?' + '+SELL_S[lv]+' tâm linh':'')+' cho mỗi con (pet đang gắn thì không đổi được) · Nâng cấp: cần '+c.b+' bless'+(c.s?' + '+c.s+' soul':'')+' · thành công '+c.p+'% · thất bại giữ nguyên cấp '+upFail(lv)+' (vẫn mất nguyên liệu)';
+  /* ---- Tab Nâng cấp trong kho ---- */
+  var upId='',upShow=null,invTab=1;
+  function setInvTab(n){
+    invTab=n;
+    if(n===2&&!upBusy){var it=selItem();if(it&&!it.gem&&it.ids){upId=slotPetId(it);upShow=null}}
+    $('invv1').hidden=n!==1;$('invv2').hidden=n!==2;
+    $('invt').textContent=n===1?'Kho đồ':'Nâng cấp pet';
+    $('invtab1').className=n===1?'on':'';$('invtab2').className=n===2?'on':'';
+    renderUp();
   }
-  $('invup').addEventListener('click',function(){
-    if(upBusy||!me.uid)return;
-    var it=selItem();if(!it||(it.type!=='angel'&&it.type!=='imp'&&it.type!=='zkm'))return;
-    var id=slotPetId(it),lv=it.lv,c=upTab(it.type)[lv+1];if(!c)return;
+  $('invtab1').addEventListener('click',function(){setInvTab(1)});
+  $('invtab2').addEventListener('click',function(){setInvTab(2)});
+  function upSlot(el,cls){el.textContent='';el.className='slot'+(cls?' '+cls:'');return el}
+  function upBadge(el,txt){var b=document.createElement('b');b.textContent=txt;el.appendChild(b)}
+  function renderUp(){
+    if(!$('uppet'))return;
+    if(upId&&!petDocs[upId]){upId='';upShow=null}
+    var d=upId?petDocs[upId]:null,lv=d?d.lv:0,c=(d&&lv<9)?upTab(d.t)[lv+1]:null;
+    var hb=gemCount.bless||0,hs=gemCount.soul||0,nb=c?c.b:0,ns=c?c.s:0;
+    var lack=!!c&&(hb<nb||hs<ns);
+    // ô pet
+    var pe=upSlot($('uppet'),d?'has':'');
+    if(d){pe.appendChild(petImg(d.t,lv));upBadge(pe,'Cấp '+lv);pe.title=GEM_TYPES[d.t].n+' cấp '+lv+' (bấm để bỏ)'}else{var q0=document.createElement('span');q0.className='q';q0.textContent='+';pe.appendChild(q0)}
+    // ô ngọc: số đang có / số cần
+    [['upb','bless',hb,nb],['upsl','soul',hs,ns]].forEach(function(g){
+      var e=upSlot($(g[0]),(d?'':'dim ')+(d&&g[2]<g[3]?'lack':''));
+      e.appendChild(gemImg(GEM_TYPES[g[1]]));upBadge(e,g[2]+'/'+g[3]);
+      e.title=GEM_TYPES[g[1]].n;
+    });
+    // ô kết quả
+    var sh=(upShow&&upShow.id===upId)?upShow:null,re;
+    if(upBusy){re=upSlot($('upres'),'busy');var qb=document.createElement('span');qb.className='q';qb.textContent='...';re.appendChild(qb)}
+    else if(sh){re=upSlot($('upres'),sh.win?'win has':'bad has');re.appendChild(petImg(sh.type,sh.to));upBadge(re,'Cấp '+sh.to)}
+    else{re=upSlot($('upres'),'');var q=document.createElement('span');q.className='q';q.textContent='?';re.appendChild(q)}
+    // thông tin
+    var i=$('upinfo');i.className='invd';
+    if(upBusy)i.textContent='Đang nâng cấp...';
+    else if(sh){i.className='invd '+(sh.win?'ok':'no');i.textContent=sh.win?'Thành công! '+GEM_TYPES[sh.type].n+' cấp '+sh.from+' → '+sh.to+'.':'Thất bại, pet giữ nguyên cấp '+sh.to+' và mất ngọc.'}
+    else if(!d)i.textContent='Chọn một pet bên dưới để nâng cấp. Ngọc lấy tự động từ kho.';
+    else if(!c)i.textContent=GEM_TYPES[d.t].n+' đã đạt cấp tối đa (9).';
+    else i.textContent='Cấp '+lv+' → '+(lv+1)+' · thành công '+c.p+'% · cần '+c.b+' ước nguyện'+(c.s?' + '+c.s+' tâm linh':'')+(lack?' (chưa đủ ngọc)':'')+' · thất bại vẫn mất ngọc, pet giữ nguyên cấp.';
+    var go=$('upgo');go.textContent=d&&!c?'Đã tối đa':'Nâng cấp'+(c?' lên cấp '+(lv+1):'');
+    go.disabled=upBusy||!d||!c||lack;
+    // lưới chọn pet
+    var g=$('uppick');g.textContent='';
+    var pets=invItems().filter(function(it){return !it.gem&&it.n>0}),any=false;
+    pets.forEach(function(it){
+      any=true;
+      var s=document.createElement('button');s.type='button';s.className='slot has'+(it.ids.indexOf(upId)>=0?' sel':'');
+      s.appendChild(petImg(it.type,it.lv));
+      var b=document.createElement('b');b.textContent=it.n>1?'×'+it.n:'Cấp '+it.lv;s.appendChild(b);
+      if(it.ids.indexOf(petId)>=0){var e=document.createElement('i');e.className='eqb';e.textContent='Gắn';s.appendChild(e)}
+      var lab=GEM_TYPES[it.type].n+' cấp '+it.lv+' ×'+it.n;s.title=lab;s.setAttribute('aria-label',lab);
+      s.onclick=function(){if(upBusy)return;upId=slotPetId(it);upShow=null;renderUp()};
+      g.appendChild(s);
+    });
+    if(!any){var p=document.createElement('p');p.className='invd';p.style.gridColumn='1/-1';p.textContent='Bạn chưa có pet nào. Đập box để nhận pet.';g.appendChild(p)}
+  }
+  $('uppet').addEventListener('click',function(){if(upBusy||!upId)return;upId='';upShow=null;renderUp()});
+  $('upgo').addEventListener('click',function(){
+    if(upBusy||!me.uid||!upId||!petDocs[upId])return;
+    var id=upId,d=petDocs[id],c=upTab(d.t)[d.lv+1];if(!c)return;
     if((gemCount.bless||0)<c.b||(gemCount.soul||0)<c.s){$('boxm').textContent='Không đủ ngọc để nâng cấp.';return}
     var FV=firebase.firestore.FieldValue,bt=fs.batch();
-    upBusy=true;renderUp();$('boxm').textContent='Đang nâng cấp...';
+    upBusy=true;upShow=null;renderUp();$('boxm').textContent='';
     var invUp={bless:FV.increment(-c.b),upPet:id};if(c.s>0)invUp.soul=FV.increment(-c.s);bt.update(fs.doc('inv/'+me.uid),invUp);
     bt.update(fs.doc('pets/'+id),{upAt:FV.serverTimestamp()});
     bt.commit().then(function(){
@@ -690,6 +739,7 @@
     upRes[id]=1;
     var win=Math.floor(x.upAt.toMillis())%100<c.p,to=win?from+1:upFail(from);
     fs.doc('pets/'+id).update({lv:to,upDone:x.upAt}).then(function(){
+      upShow={id:id,type:String(x.type),from:from,to:to,win:win};if(!upId)upId=id;
       $('boxm').textContent=win?'Thành công! '+GEM_TYPES[String(x.type)].n+' lên cấp '+to+'.':(to===from?'Thất bại, pet giữ nguyên cấp '+to+'.':'Thất bại, pet xuống cấp '+to+'.');
       if(win)sys(GEM_TYPES[String(x.type)].n+' của bạn đã lên cấp '+to+'!','room');
     }).catch(function(err){console.error(err);$('boxm').textContent='Không chốt được kết quả nâng cấp. Đăng nhập lại để chốt lại.'})
