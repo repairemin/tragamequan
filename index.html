@@ -137,14 +137,30 @@
 </div>
 <div class="adm" id="inv" hidden>
   <div class="admbox" role="dialog" aria-label="Kho đồ">
-    <h2>Kho đồ</h2>
+    <h2 id="invt">Kho đồ</h2>
     <div class="admbody">
-      <div class="inv" id="invgrid"></div>
-      <p class="invd" id="invd">Bấm vào một ô để xem chi tiết.</p>
-    <div class="invact"><button type="button" class="out" id="invuse" hidden>Gắn pet</button><button type="button" class="out" id="invup" hidden>Nâng cấp</button><button type="button" class="out" id="invsell" hidden>Đổi ngọc</button><button type="button" class="out" id="invmv" hidden>Di chuyển</button><button type="button" class="out" id="boxb">Đập box (100 Xen)</button></div>
-      <p class="invd" id="upinfo"></p>
+      <div id="invv1">
+        <div class="inv" id="invgrid"></div>
+        <p class="invd" id="invd">Bấm vào một ô để xem chi tiết.</p>
+        <div class="invact"><button type="button" class="out" id="invuse" hidden>Gắn pet</button><button type="button" class="out" id="invsell" hidden>Đổi ngọc</button><button type="button" class="out" id="invmv" hidden>Di chuyển</button><button type="button" class="out" id="boxb">Đập box (100 Xen)</button></div>
+        <p class="invd" id="xenl"></p>
+      </div>
+      <div id="invv2" hidden>
+        <div class="upbox">
+          <div class="upc"><button type="button" class="slot" id="uppet" aria-label="Pet cần nâng cấp"></button><small>Pet</small></div>
+          <span class="upsym">+</span>
+          <div class="upc"><div class="slot" id="upb"></div><small>Ước nguyện</small></div>
+          <div class="upc"><div class="slot" id="upsl"></div><small>Tâm linh</small></div>
+          <span class="upsym">➜</span>
+          <div class="upc"><div class="slot" id="upres"></div><small>Kết quả</small></div>
+        </div>
+        <p class="invd" id="upinfo"></p>
+        <div class="invact"><button type="button" id="upgo">Nâng cấp</button></div>
+        <h3>Chọn pet</h3>
+        <div class="inv" id="uppick"></div>
+      </div>
       <p class="invd" id="boxm"></p>
-      <p class="invd" id="xenl"></p>
+      <div class="invtabs"><button type="button" id="invtab1" class="on">Kho đồ</button><button type="button" id="invtab2">Nâng cấp</button></div>
       <button type="button" class="out" id="invx" style="margin-left:0">Đóng</button>
     </div>
   </div>
