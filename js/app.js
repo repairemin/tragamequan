@@ -664,13 +664,15 @@
   function setInvTab(n){
     invTab=n;
     if(n===2&&!upBusy){var it=selItem();if(it&&!it.gem&&it.ids){upId=slotPetId(it);upShow=null}}
-    $('invv1').hidden=n!==1;$('invv2').hidden=n!==2;
-    $('invt').textContent=n===1?'Kho đồ':'Nâng cấp pet';
-    $('invtab1').className=n===1?'on':'';$('invtab2').className=n===2?'on':'';
+    $('invv1').hidden=n!==1;$('invv2').hidden=n!==2;$('invv3').hidden=n!==3;
+    $('invt').textContent=n===1?'Kho đồ':(n===2?'Nâng cấp pet':'Đập box');
+    $('invtab1').className=n===1?'on':'';$('invtab2').className=n===2?'on':'';$('invtab3').className=n===3?'on':'';
+    if(!boxBusy&&!upBusy)$('boxm').textContent='';   // xóa dòng thông báo của tab trước
     renderUp();
   }
   $('invtab1').addEventListener('click',function(){setInvTab(1)});
   $('invtab2').addEventListener('click',function(){setInvTab(2)});
+  $('invtab3').addEventListener('click',function(){setInvTab(3)});
   function upSlot(el,cls){el.textContent='';el.className='slot'+(cls?' '+cls:'');return el}
   function upBadge(el,txt){var b=document.createElement('b');b.textContent=txt;el.appendChild(b)}
   function renderUp(){
