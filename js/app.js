@@ -35,19 +35,31 @@
   var ROLE_FILE={admin:'avatars/admin.png',smod:'avatars/smod.png'};
   var ROLE_NAME={admin:'ADMIN',smod:'SMOD'};
   function safeRole(v){return v==='admin'||v==='smod'?v:'user'}
+  /* ---- Khung avatar: f1..f9 ứng với file avatars/fr1.png .. fr9.png (khớp isFrame / frB / frS / boxType trong rules) ---- */
+  var FRAME_KEYS=['f1','f2','f3','f4','f5','f6','f7','f8','f9'];
+  var FRAME_NAME={f1:'Khung Gỗ',f2:'Khung Vàng',f3:'Khung Thiên Thạch',f4:'Khung Lục Bảo',f5:'Khung Kim Cương Xanh',f6:'Khung Hắc Ám',f7:'Khung Ruby',f8:'Khung Lửa Sét',f9:'Khung Thiên Thần'};
+  function frameGroup(k){var n=parseInt(String(k).slice(1),10);return n<=3?1:(n<=6?2:3)}
+  var FRAME_SELL={1:{b:5,s:0},2:{b:5,s:2},3:{b:10,s:3}};   // đổi ngọc theo nhóm: phải khớp frB / frS trong rules
+  function safeFrame(v){return FRAME_KEYS.indexOf(v)>=0?v:''}
+  function frameEl(k){
+    var im=new Image();im.draggable=false;im.alt='';im.className='frm';
+    im.onerror=function(){if(im.parentNode)im.parentNode.removeChild(im)};   // thiếu ảnh khung -> bỏ qua, avatar vẫn hiện bình thường
+    im.src='avatars/fr'+k.slice(1)+'.png';return im;
+  }
   function placeholder(lv,role){
     var c=role==='admin'?'#c0392b':role==='smod'?'#10f210':COLORS[(lv-1)%COLORS.length];
     var t=role==='admin'?'A':role==='smod'?'S':lv;
     return 'data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 12 12'><rect x='2' y='2' width='12' height='12' fill='"+c+"'/><rect x='2' y='2' width='12' height='3' fill='#fff' fill-opacity='.25'/><text x='8' y='13' font-size='8' font-family='monospace' font-weight='700' text-anchor='middle' fill='#1a1408'>"+t+"</text></svg>");
   }
-  function avatar(lv,el,role){
+  function avatar(lv,el,role,fr){
     role=safeRole(role);
     var img=new Image(); img.draggable=false; img.alt=ROLE_NAME[role]||('Level '+lv); img.title=img.alt;
     img.onerror=function(){img.onerror=null;img.src=placeholder(lv,role)};   // thiếu ảnh -> dùng ô màu thay thế
     img.src=ROLE_FILE[role]||(AVATAR_DIR+lv+'.png');
     el.textContent=''; el.appendChild(img);
+    fr=safeFrame(fr);if(fr)el.appendChild(frameEl(fr));   // khung nằm đè lên avatar, tự co theo ô .av
   }
-  function box(lv,role){var s=document.createElement('span');s.className='av';avatar(lv,s,role);return s}
+  function box(lv,role,fr){var s=document.createElement('span');s.className='av';avatar(lv,s,role,fr);return s}
   function tagEl(role){
     if(!ROLE_NAME[role])return null;
     var t=document.createElement('span');t.className='tag '+role;t.textContent=ROLE_NAME[role];return t;
@@ -137,7 +149,7 @@
         if(x.rq&&!x.del)b.appendChild(quoteEl(x.rq));
     b.appendChild(p);
     if(x.id)m.dataset.id=x.id;
-    m.appendChild(box(u.l,u.r));if(u.p)m.appendChild(petBox(u.p,u.pl));m.appendChild(b);
+    m.appendChild(box(u.l,u.r,u.f));if(u.p)m.appendChild(petBox(u.p,u.pl));m.appendChild(b);
         if(x.c==='room'&&x.id&&!x.del&&u.n!=='Hệ thống'){
       var rb=document.createElement('button');rb.type='button';rb.className='rbtn';rb.textContent='↩';
       rb.title='Trả lời';rb.setAttribute('aria-label','Trả lời '+u.n);rb.onclick=function(){setReply(x)};
@@ -279,7 +291,7 @@
       var col=document.createElement('div');col.className='nm';col.appendChild(s);
       var tx=u.uid?(stat[u.uid]||''):'';
       if(tx){var st=document.createElement('small');st.className='stt';st.textContent=tx;st.title=tx;col.appendChild(st)}
-      li.appendChild(box(u.l,u.r));if(u.p)li.appendChild(petBox(u.p,u===me?me.plv:u.pl));li.appendChild(col);var tg=tagEl(u.r);if(tg)li.appendChild(tg);
+      li.appendChild(box(u.l,u.r,u.f));if(u.p)li.appendChild(petBox(u.p,u===me?me.plv:u.pl));li.appendChild(col);var tg=tagEl(u.r);if(tg)li.appendChild(tg);
       // Nút bút / thùng rác: người dùng thấy ở tên MÌNH; admin thấy thùng rác ở tên người khác đang có stt
       var acts=[];
       if(u===me){
@@ -302,7 +314,7 @@
   }
   function renderMe(pop){
     var c=calc(me.total);me.l=c.l;
-    var meAv=$('meAv');avatar(me.l,meAv,me.r);
+    var meAv=$('meAv');avatar(me.l,meAv,me.r,me.f);
     var mp=$('mePet');mp.textContent='';mp.hidden=!me.p;if(me.p)mp.appendChild(petImg(me.p,me.plv));
     if(pop){meAv.classList.remove('pop');void meAv.offsetWidth;meAv.classList.add('pop')}
     $('meName').textContent=me.n;
@@ -313,7 +325,7 @@
   }
 
   /* ================= Presence (ai đang online) – RTDB + Firestore online/{uid} ================= */
-  function me2p(){return {n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0}}
+  function me2p(){return {n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,f:me.f||''}}
   function presence(p){
     if(!rtdb||!me.uid)return Promise.resolve();
     var r=rtdb.ref('presence/'+me.uid);
@@ -344,7 +356,7 @@
   /* ================= XP khi ở trong phòng (treo) =================
      Mỗi 10 phút ghi 1 nhịp lastIdle (giờ server). Nhịp trúng (mili giây % 100 < 25) thì nhận +10 XP.
      Các hằng số phải khớp firestore.rules. */
-  var IDLE_GAP_MS=600000,IDLE_MOD=100,IDLE_HIT=25,IDLE_XP=10,IDLE_ZKM_XP=8,IDLE_ZKM_HIT=50,IDLE_XEN=0.25;
+  var IDLE_GAP_MS=600000,IDLE_MOD=100,IDLE_HIT=25,IDLE_XP=10,IDLE_XEN=0.25;
   var idleLast=0,idleTried=0,idleBusy=false,idleBack=0;
   function idleGapMs(){return me.p==='zkm'?600000-40000*(me.peff||me.plv||0):IDLE_GAP_MS}   // khớp idleGap() trong rules
   function idleTick(){
@@ -352,7 +364,7 @@
     var now=Date.now();
     if(now<idleBack||now-idleLast<idleGapMs()+15000)return;
     idleBusy=true;
-    fs.doc('accounts/'+me.uid).update({lastIdle:firebase.firestore.FieldValue.serverTimestamp(),idleLv:me.p==='zkm'?(me.peff||me.plv||0):0})
+    fs.doc('accounts/'+me.uid).update({lastIdle:firebase.firestore.FieldValue.serverTimestamp()})
       .catch(function(e){idleBack=Date.now()+120000;console.error('idle nhịp lỗi:',e&&e.code)})
       .then(function(){idleBusy=false});
   }
@@ -364,13 +376,13 @@
     setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e)},2000);
   }
 
-  function claimIdle(ts,lv){var xp=IDLE_XP+IDLE_ZKM_XP*lv;
-    fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(xp),xen:firebase.firestore.FieldValue.increment(IDLE_XEN),idleAt:ts})
+  function claimIdle(ts){
+        fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(IDLE_XP),xen:firebase.firestore.FieldValue.increment(IDLE_XEN),idleAt:ts})
       .then(function(){
-        var before=me.l;me.total+=xp;
+        var before=me.l;me.total+=IDLE_XP;
         var up=calc(me.total).l>before;
         renderMe(up);if(up){renderUsers();presence(me2p())}
-         xpPop(xp,IDLE_XEN);
+        xpPop(IDLE_XP,IDLE_XEN);
       })
       .catch(function(e){console.error('idle XP lỗi:',e&&e.code)});
   }
@@ -387,6 +399,7 @@
     imp:{n:'Pet Imp',c:'#c0392b',ch:'I',img:'avatars/pet_imp.png',pet:true},
     zkm:{n:'Pet Zakumi',c:'#d0a24a',ch:'Z',img:'avatars/pet_zkm.png',pet:true}
   };
+  FRAME_KEYS.forEach(function(k){GEM_TYPES[k]={n:FRAME_NAME[k],c:'#d0a24a',img:'avatars/fr'+k.slice(1)+'.png',frame:true}});
   var GEM_ORDER=['bless','soul','angel','imp'],INV_SLOTS=16,gemCount={},invSel='';
   var invLayout=[],invMove=false,gemsLoaded=false;   // invLayout: ô i đang chứa món nào (null = ô trống)
   
@@ -396,13 +409,14 @@
   function gemImg(t){
     var im=new Image();im.draggable=false;im.alt=t.n;
     im.onerror=function(){im.onerror=null;im.src=t.pet?petIcon(t):gemIcon(t.c)};   // thiếu ảnh -> dùng ô màu / viên ngọc SVG
-    im.src=t.img;return im;
+    if(t.frame)im.className='fthumb';im.src=t.img;return im;
   }
 
   // Danh sách ô trong kho: 2 loại ngọc, rồi pet gộp theo (loại + cấp), xếp Angel trước Imp, cấp cao trước
   function invItems(){
     var items=[];
     ['bless','soul'].forEach(function(k){items.push({key:k,type:k,n:gemCount[k]||0,gem:true})});
+    FRAME_KEYS.forEach(function(k){items.push({key:k,type:k,n:gemCount[k]||0,gem:true,frame:true})});   // khung: gộp theo loại như ngọc
     var grp={},order={angel:0,imp:1,zkm:2};
     Object.keys(petDocs||{}).forEach(function(id){
       var d=petDocs[id],k=d.t+':'+d.lv;
@@ -475,15 +489,15 @@
       (function(n){s.onclick=function(){clickSlot(n)}})(i);
       g.appendChild(s);
     }
-    var d=$('invd'),eq=sel&&!sel.gem&&sel.ids.indexOf(petId)>=0;
+    var d=$('invd'),eq=sel&&!sel.gem&&sel.ids.indexOf(petId)>=0,eqf=!!(sel&&sel.frame&&me.f===sel.type);
     if(invMove&&sel)d.textContent='Bấm vào ô muốn chuyển tới (ô trống thì dời, ô có đồ thì đổi chỗ). Bấm lại ô này để hủy.';
     else if(sel){
       var T=GEM_TYPES[sel.type];
-      d.textContent=sel.gem?T.n+' ×'+sel.n:T.n+' cấp '+sel.lv+' ×'+sel.n+' · '+petDesc(sel.type,sel.lv)+(eq?' · đang gắn':'')+' · Đổi ngọc: '+sellText(sel.lv);
+      d.textContent=sel.frame?T.n+' ×'+sel.n+' · Nhóm '+frameGroup(sel.type)+(eqf?' · đang gắn':''):sel.gem?T.n+' ×'+sel.n:T.n+' cấp '+sel.lv+' ×'+sel.n+' · '+petDesc(sel.type,sel.lv)+(eq?' · đang gắn':'');
     }else d.textContent='Bấm vào một ô để xem chi tiết.';
-    var u=$('invuse');u.hidden=!(sel&&!sel.gem);u.textContent=eq?'Gỡ pet':'Gắn pet';
-    var sb=$('invsell');sb.hidden=!(sel&&!sel.gem);
-    if(!sb.hidden){var si=sellInfo(sel);sb.disabled=sellBusy||!si.id;sb.title=si.id?'':si.why}
+    var u=$('invuse');u.hidden=!sel||(sel.gem&&!sel.frame);u.textContent=sel&&sel.frame?(eqf?'Gỡ khung':'Gắn khung'):(eq?'Gỡ pet':'Gắn pet');
+    var sb=$('invsell');sb.hidden=!(sel&&sel.frame);
+    if(sel&&sel.frame){sb.disabled=sellBusy||sel.n-(eqf?1:0)<1;sb.textContent=(sellKey===sel.type&&Date.now()-sellArm<=4000)?'Xác nhận đổi':'Đổi ngọc'}
     var mv=$('invmv');mv.hidden=!sel;mv.textContent=invMove?'Hủy di chuyển':'Di chuyển';
     renderUp();if(trCur)trRender();
   }
@@ -493,10 +507,19 @@
 
     /* ================= Pet + Xen ================= */
     var XEN_PER_XP=0.25,BOX_COST=100,boxBusy=false,petDocs={},petId='';
-  var lastBoxTs=null,petsLoaded=false,boxTried=0,boxWait=false,boxTimer=0;
-  function petOf(ms){var r=ms%100;return r<8?'angel':r<10?'imp':r<12?'zkm':''}   
+  var lastBoxTs=null,petsLoaded=false,boxTried=0,boxWait=false,boxTimer=0,gemFAt=0;
+  /* Kết quả đập box theo mili giây % 1000 (phải khớp boxType trong rules):
+     0-29 Angel (3%), 30-49 Imp (2%), 50-59 Zakumi (1%), 60-199 khung (14%), còn lại rỗng.
+     Khung: nhóm 1 (f1-f3) 7%, nhóm 2 (f4-f6) 4%, nhóm 3 (f7-f9) 3%. */
+  var FRAME_END=[83,106,130,143,156,170,180,190,200];
+  function boxOf(ms){
+    var r=ms%1000;
+    if(r<30)return 'angel';if(r<50)return 'imp';if(r<60)return 'zkm';if(r>=200)return '';
+    for(var i=0;i<FRAME_END.length;i++)if(r<FRAME_END[i])return 'f'+(i+1);
+    return '';
+  }   
   function petBonus(t,lv){if(!t)return 0;lv=lv||1;return t==='imp'?5+2*lv:t==='angel'?lv:0}  
-  function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':t==='zkm'?'Treo: +'+(10+8*lv)+' XP mỗi '+(600-40*lv)+' giây, trúng 50%':''}
+  function petDesc(t,lv){return t==='imp'?'+'+(5+2*lv)+' XP mỗi lần':t==='angel'?'+'+(10*lv)+'% XP mỗi lần (+'+lv+' XP)':t==='zkm'?'Nhịp treo nhanh hơn: '+(600-40*lv)+' giây/nhịp':''}
   function safePet(v){return GEM_TYPES[v]&&GEM_TYPES[v].pet?v:''}
   function safePl(v){v=parseInt(v,10);return v>=1&&v<=9?v:1}
   function fmtXen(x){return x.toFixed(2).replace('.',',')}
@@ -523,9 +546,32 @@
     $('boxb').disabled=boxBusy||x<BOX_COST;if(trCur)trRender();
   }
   $('invuse').addEventListener('click',function(){
-    var it=selItem();if(!it||it.gem||!me.uid)return;
+    var it=selItem();if(!it||!me.uid)return;
+    if(it.frame){   // gắn / gỡ khung
+      fs.doc('accounts/'+me.uid).update({frame:me.f===it.type?'':it.type}).catch(function(err){console.error(err);$('boxm').textContent='Không gắn được khung.'});
+      return;
+    }
+    if(it.gem)return;
     var id=it.ids.indexOf(petId)>=0?'':slotPetId(it);
     fs.doc('accounts/'+me.uid).update({pet:id}).catch(function(err){console.error(err);$('boxm').textContent='Không gắn được pet.'});
+  });
+  /* ---- Đổi khung lấy ngọc (khung đang gắn thì phải giữ lại 1 cái) ---- */
+  var sellArm=0,sellKey='',sellBusy=false;
+  function sellText(k){var s=FRAME_SELL[frameGroup(k)];return s.b+' ngọc ước nguyện'+(s.s?' + '+s.s+' ngọc tâm linh':'')}
+  $('invsell').addEventListener('click',function(){
+    var it=selItem();if(!it||!it.frame||!me.uid||sellBusy)return;
+    var k=it.type,now=Date.now();
+    if(it.n-(me.f===k?1:0)<1){$('boxm').textContent='Khung đang gắn thì không đổi được. Hãy gỡ khung trước.';return}
+    if(sellKey!==k||now-sellArm>4000){   // bấm lần 1: hỏi xác nhận
+      sellKey=k;sellArm=now;renderInv();
+      $('boxm').textContent='Đổi 1 '+GEM_TYPES[k].n+' lấy '+sellText(k)+'. Bấm "Xác nhận đổi" để đồng ý.';
+      setTimeout(renderInv,4100);return;
+    }
+    sellArm=0;sellKey='';sellBusy=true;renderInv();
+    var FV=firebase.firestore.FieldValue,sv=FRAME_SELL[frameGroup(k)],f={bless:FV.increment(sv.b),soul:FV.increment(sv.s),sK:k};f[k]=FV.increment(-1);
+    fs.doc('inv/'+me.uid).update(f).then(function(){$('boxm').textContent='Đã đổi '+GEM_TYPES[k].n+' lấy '+sellText(k)+'.'})
+      .catch(function(err){console.error(err);$('boxm').textContent='Không đổi được (khung đang gắn, đã hết, hoặc bấm quá nhanh).'})
+      .then(function(){sellBusy=false;renderInv()});
   });
   function boxDone(){boxBusy=false;boxWait=false;clearTimeout(boxTimer);renderXen()}
   // Báo cả phòng khi có người đập ra pet (id thông báo = id pet nên mỗi pet chỉ báo 1 lần)
@@ -535,14 +581,26 @@
   }
   // Tính kết quả box từ lastBox mà SERVER đã xác nhận (cũng chạy khi đăng nhập để nhận lại pet của lần đập gần nhất)
   function settleBox(){
-    if(!petsLoaded||!lastBoxTs||!me.uid)return;
+    if(!petsLoaded||!gemsLoaded||!lastBoxTs||!me.uid)return;
     var ms=Math.floor(lastBoxTs.toMillis());
     if(ms<=0||ms===boxTried)return;
     boxTried=ms;
-    var t=petOf(ms),wait=boxWait;
+    var t=boxOf(ms),wait=boxWait;
     if(!t){
-      if(wait)$('boxm').textContent='Tiếc quá, không có pet trong box này. Thử lại nhé!';
+      if(wait)$('boxm').textContent='Tiếc quá, box này rỗng. Thử lại nhé!';
       boxDone();return;
+    }
+    if(FRAME_KEYS.indexOf(t)>=0){   // trúng khung: cộng vào kho (mỗi lần đập chỉ nhận 1 lần nhờ fAt)
+      if(gemFAt===ms){boxDone();return}
+      var fu={fAt:lastBoxTs};fu[t]=firebase.firestore.FieldValue.increment(1);
+      fs.doc('inv/'+me.uid).update(fu).then(function(){
+        $('boxm').textContent=(wait?'Bạn đập ra ':'Đã nhận lại khung từ lần đập box trước: ')+GEM_TYPES[t].n+'!';
+        if(wait)sys('Bạn đập box ra '+GEM_TYPES[t].n+'!','room');
+      }).catch(function(err){
+        console.error(err);if(!(err&&err.code==='permission-denied'))boxTried=0;
+        if(wait)$('boxm').textContent='Trúng khung nhưng chưa nhận được. Tải lại trang để thử lại.';
+      }).then(boxDone);
+      return;
     }
     var id=me.uid+'_'+ms;
     if(petDocs[id]){boxDone();return}   // lần đập này đã có pet rồi
@@ -566,57 +624,6 @@
       .catch(function(err){console.error(err);$('boxm').textContent='Không đập được (thiếu Xen hoặc bấm quá nhanh).';boxDone()});
   });
 
-  /* ================= Đổi pet lấy ngọc =================
-     Nhận: Ngọc ước nguyện = 5 + 50% số ước nguyện đã tốn để nâng lên cấp đó (làm tròn xuống), Ngọc Tâm Linh = 50% số tâm linh đã tốn (làm tròn xuống).
-     Hai bảng dưới phải khớp refB() / refS() trong firestore.rules.
-     Pet không bị xóa thật mà đổi uid thành 'gone' (bia mộ) để không tạo lại được từ lần đập box cũ. */
-  var SELL_B=[0,5,6,7,9,12,15,18,22,27],SELL_S=[0,0,0,0,0,0,0,0,1,3],sellBusy=false;
-  function sellB(lv){return SELL_B[lv]||0}
-  function sellS(lv){return SELL_S[lv]||0}
-  function sellText(lv){var b=sellB(lv),s=sellS(lv);return b+' Ngọc ước nguyện'+(s?' + '+s+' Ngọc Tâm Linh':'')}
-  function trUsesPet(id){   // pet này đang nằm trong bảng giao dịch còn hiệu lực của mình?
-    var r=false;
-    Object.keys(trDocs).forEach(function(k){
-      var d=trDocs[k];if(!d||(d.st!=='open'&&d.st!=='invite'))return;
-      if(trAge(d,'u')>=(d.st==='open'?TR_LIFE_MS:TR_INVITE_MS))return;
-      if(d.ua!==me.uid&&d.ub!==me.uid)return;
-      trSl(d,trSide(d)).forEach(function(x){if(x.k==='pet'&&x.id===id)r=true});
-    });
-    return r;
-  }
-  // Chọn 1 con trong nhóm để đổi: không đang gắn, không chờ chốt nâng cấp, không nằm trong giao dịch
-  function sellInfo(it){
-    var why='',id='';
-    if(upBusy)return {id:'',why:'Đang nâng cấp pet, đợi xong rồi đổi.'};
-    it.ids.forEach(function(i){
-      if(id)return;
-      if(i===petId){why=why||'Pet đang gắn, hãy gỡ pet trước.';return}
-      if(petDocs[i]&&petDocs[i].pend){why='Pet đang chờ chốt nâng cấp.';return}
-      if(trUsesPet(i)){why='Pet đang nằm trong giao dịch.';return}
-      id=i;
-    });
-    return {id:id,why:why};
-  }
-  $('invsell').addEventListener('click',function(){
-    if(sellBusy||!me.uid)return;
-    var it=selItem();if(!it||it.gem)return;
-    var si=sellInfo(it);
-    if(!si.id){$('boxm').textContent=si.why||'Không đổi được pet này.';return}
-    var id=si.id,lv=petDocs[id].lv,b=sellB(lv),sl=sellS(lv),name=GEM_TYPES[it.type].n;
-    if(!window.confirm('Đổi '+name+' cấp '+lv+' lấy '+sellText(lv)+'?\nPet sẽ mất vĩnh viễn.'))return;
-    var FV=firebase.firestore.FieldValue,bt=fs.batch();
-    var iv={bless:FV.increment(b),sPet:id};if(sl>0)iv.soul=FV.increment(sl);
-    bt.update(fs.doc('inv/'+me.uid),iv);
-    bt.update(fs.doc('pets/'+id),{uid:'gone',gone:true,goneAt:FV.serverTimestamp()});
-    sellBusy=true;renderInv();$('boxm').textContent='Đang đổi pet...';
-    bt.commit().then(function(){
-      $('boxm').textContent='Đã đổi '+name+' cấp '+lv+', nhận '+sellText(lv)+'.';
-    }).catch(function(err){
-      console.error(err);$('boxm').textContent='Không đổi được pet (pet đang gắn, đang nâng cấp hoặc đang giao dịch).';
-    }).then(function(){sellBusy=false;renderInv()});
-  });
-    
-    
   /* ================= Nâng cấp pet Angel ================= */
   var UP={2:{b:2,s:0,p:40},3:{b:3,s:0,p:35},4:{b:4,s:0,p:30},5:{b:5,s:0,p:25},6:{b:6,s:0,p:20},7:{b:7,s:1,p:15},8:{b:8,s:2,p:10},9:{b:9,s:3,p:6}};   // Angel: phải giống nhánh Angel của upRate (+ costB/costS) trong rules
   var UPI={2:{b:2,s:0,p:30},3:{b:3,s:0,p:25},4:{b:4,s:0,p:20},5:{b:5,s:0,p:15},6:{b:6,s:0,p:12},7:{b:7,s:1,p:8},8:{b:8,s:2,p:5},9:{b:9,s:3,p:3}};   // Imp: phải giống nhánh 'imp' của upRate (+ costB/costS) trong rules
@@ -632,6 +639,7 @@
   }
   function renderUp(){
     var u=$('invup'),i=$('upinfo'),it=selItem();
+    if(it&&it.frame){u.hidden=true;i.textContent='Đổi ngọc: '+sellText(it.type)+' cho mỗi khung. Khung đang gắn thì giữ lại 1 cái, không đổi hay giao dịch được.';return}
     if(!it||(it.type!=='angel'&&it.type!=='imp'&&it.type!=='zkm')){u.hidden=true;i.textContent='';return}
     var lv=it.lv;
     if(lv>=9){u.hidden=true;i.textContent=GEM_TYPES[it.type].n+' đã đạt cấp tối đa (9).';return}
@@ -684,7 +692,7 @@
 
   /* ================= Giao dịch (cả hai bên khóa -> tự chuyển đồ, miễn phí, không giới hạn số lần) =================
      Mỗi cặp người có 1 document trades/{uidA}_{uidB}. Các hằng số phải khớp firestore.rules. */
-  var TR_MIN_LV=3,TR_INVITE_MS=120000,TR_LIFE_MS=900000,TR_N=4,TR_MAX_PET=2;   // TR_MAX_PET phải khớp trPets trong rules
+  var TR_MIN_LV=3,TR_INVITE_MS=120000,TR_LIFE_MS=900000,TR_N=4,TR_MAX_PET=2,TR_MAX_FRAME=1;   // TR_MAX_PET phải khớp trPets trong rules
   var trDocs={},trCur='',trGone={},trInvId='',trLast={},trPend={},trTried={},trBusy=false,trNote={};
   function trTs(d,k){return d[k]&&d[k].toMillis?d[k].toMillis():0}
   function trAge(d,k){var t=trTs(d,k);return t?Date.now()-t:0}   // chưa có giờ server (đang ghi) thì coi như vừa xong
@@ -740,6 +748,7 @@
     var b=document.createElement('button');b.type='button';b.className='slot';
     var im=null,label='';
     if(x&&(x.k==='bless'||x.k==='soul')){im=gemImg(GEM_TYPES[x.k]);label=GEM_TYPES[x.k].n}
+    else if(x&&x.k==='frame'&&safeFrame(x.f)){im=gemImg(GEM_TYPES[x.f]);label=GEM_TYPES[x.f].n}
     else if(x&&x.k==='pet'){var t=safePet(x.t)||'angel',lv=safePl(x.lv);im=petImg(t,lv);label=GEM_TYPES[t].n+' cấp '+lv}
     if(im){
       if(fn)b.className+=' has';
@@ -756,10 +765,13 @@
   function trPick(d,s,locked){
     var box=$('trpick');box.textContent='';
     if(locked)return;
-    var used={bless:0,soul:0,ids:{}};
-    trSl(d,s).forEach(function(x){if(x.k==='bless')used.bless++;else if(x.k==='soul')used.soul++;else if(x.k==='pet')used.ids[x.id]=1});
+    var used={bless:0,soul:0,fr:0,ids:{}};
+    trSl(d,s).forEach(function(x){if(x.k==='bless')used.bless++;else if(x.k==='soul')used.soul++;else if(x.k==='frame')used.fr++;else if(x.k==='pet')used.ids[x.id]=1});
     invItems().forEach(function(it){
-      if(it.gem){
+      if(it.frame){   // khung chưa gắn mới giao dịch được; mỗi bên tối đa TR_MAX_FRAME khung
+        var fn=(gemCount[it.type]||0)-(me.f===it.type?1:0);
+        if(fn>0&&used.fr<TR_MAX_FRAME)box.appendChild(trPickBtn(gemImg(GEM_TYPES[it.type]),fn,GEM_TYPES[it.type].n,function(){trAdd({k:'frame',f:it.type})}));
+      }else if(it.gem){
         var n=(gemCount[it.type]||0)-used[it.type];
         if(n>0)box.appendChild(trPickBtn(gemImg(GEM_TYPES[it.type]),n,GEM_TYPES[it.type].n,function(){trAdd({k:it.type})}));
       }else{
@@ -767,7 +779,7 @@
         if(free.length)box.appendChild(trPickBtn(petImg(it.type,it.lv),free.length,GEM_TYPES[it.type].n+' cấp '+it.lv,function(){trAdd({k:'pet',id:free[0],t:it.type,lv:it.lv})}));
       }
     });
-    if(!box.firstChild){var p=document.createElement('p');p.className='invd';p.textContent='Không còn đồ nào để đặt (pet đang gắn không giao dịch được).';box.style.display='block';box.appendChild(p)}
+    if(!box.firstChild){var p=document.createElement('p');p.className='invd';p.textContent='Không còn đồ nào để đặt (pet và khung đang gắn không giao dịch được).';box.style.display='block';box.appendChild(p)}
     else box.style.display='';
   }
   function trRender(){
@@ -820,6 +832,7 @@
     for(var k=0;k<TR_N;k++)if(!sl[k].k){i=k;break}
     if(i<0){trMsg('Hết ô trống.');return}
     if(x.k==='pet'){var pc=0;sl.forEach(function(y){if(y.k==='pet')pc++});if(pc>=TR_MAX_PET){trMsg('Mỗi bên chỉ đặt tối đa '+TR_MAX_PET+' pet.');return}}
+    if(x.k==='frame'){var fc=0;sl.forEach(function(y){if(y.k==='frame')fc++});if(fc>=TR_MAX_FRAME){trMsg('Mỗi bên chỉ đặt tối đa '+TR_MAX_FRAME+' khung.');return}}
     sl[i]=x;var f={};f['s'+s]=sl;trWrite(d,f);
   }
   function trDel(i){
@@ -897,6 +910,7 @@
       trExec(id,x);
     },wait);
   }
+  function frameOf(l){for(var i=0;i<l.length;i++)if(l[i].k==='frame'&&safeFrame(l[i].f))return l[i].f;return ''}
   function trExec(id,d){
     trBusy=true;trMsg('Đang thực hiện giao dịch...',true);
     var FV=firebase.firestore.FieldValue,sv=trSv(),bt=fs.batch();
@@ -905,7 +919,10 @@
     var xa=parseInt(d.xa,10)||0,xb=parseInt(d.xb,10)||0;
     bt.update(fs.doc('trades/'+id),{st:'done',u:sv});
     [[d.ua,A,B,xa,xb],[d.ub,B,A,xb,xa]].forEach(function(p){   // [uid, đồ mình đưa, đồ mình nhận, Xen đưa, Xen nhận]
-      bt.update(fs.doc('inv/'+p[0]),{bless:FV.increment(cnt(p[2],'bless')-cnt(p[1],'bless')),soul:FV.increment(cnt(p[2],'soul')-cnt(p[1],'soul')),trId:id,trAt:sv});
+      var iu={bless:FV.increment(cnt(p[2],'bless')-cnt(p[1],'bless')),soul:FV.increment(cnt(p[2],'soul')-cnt(p[1],'soul')),trId:id,trAt:sv};
+      var gf=frameOf(p[1]),tf=frameOf(p[2]);   // mỗi bên tối đa 1 khung: trừ khung đưa, cộng khung nhận (cùng loại thì không đổi)
+      if(gf!==tf){if(gf)iu[gf]=FV.increment(-1);if(tf)iu[tf]=FV.increment(1)}
+      bt.update(fs.doc('inv/'+p[0]),iu);
       bt.update(fs.doc('accounts/'+p[0]),{xen:FV.increment(p[4]-p[3]),trId:id,trAt:sv});
     });
     A.forEach(function(x){if(x.k==='pet')bt.update(fs.doc('pets/'+x.id),{uid:d.ub,trId:id,trAt:sv})});
@@ -948,7 +965,7 @@
   }
   function sendDm(peer,text){
     getUid(peer).then(function(pu){
-      return writeMsg('dms',{pu:[me.uid,pu],n:me.n,to:peer,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,text:text,t:Date.now()},peer);
+      return writeMsg('dms',{pu:[me.uid,pu],n:me.n,to:peer,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,f:me.f||'',text:text,t:Date.now()},peer);
     }).catch(function(err){console.error(err);hint('Không gửi được tin nhắn riêng cho '+peer+'.')});
   }
   function delMsg(x){
@@ -957,7 +974,7 @@
     });
   }
   function fromDoc(d,peer,id){
-    add({n:String(d.n),l:safeLv(d.l),r:safeRole(d.r),p:safePet(d.p),pl:safePl(d.pl)},String(d.text),d.n===me.n,peer,d.t,{id:id,del:!!d.del,by:d.delBy?String(d.delBy):'',rq:/^[A-Za-z0-9]{20}$/.test(d.rq)?d.rq:''});
+    add({n:String(d.n),l:safeLv(d.l),r:safeRole(d.r),p:safePet(d.p),pl:safePl(d.pl),f:safeFrame(d.f)},String(d.text),d.n===me.n,peer,d.t,{id:id,del:!!d.del,by:d.delBy?String(d.delBy):'',rq:/^[A-Za-z0-9]{20}$/.test(d.rq)?d.rq:''});
   }
   function byT(a,b){return a.t-b.t}
   function pick(s){
@@ -988,7 +1005,7 @@
     i.value='';$('hint').textContent='';
     me.lastSend=Date.now();me.lastSendText=norm(v);
     if(cur!=='room'){sendDm(cur,v);return}
-        var dd={n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,text:v,t:Date.now()};
+        var dd={n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,f:me.f||'',text:v,t:Date.now()};
     if(reply)dd.rq=reply.id;
     clearReply();
       var aw=award(v);                       // chỉ tính XP, chưa ghi lên server
@@ -1005,7 +1022,7 @@
     mItems.forEach(function(u,i){
       var li=document.createElement('li');li.setAttribute('role','option');li.setAttribute('aria-selected',i===mSel?'true':'false');
       if(i===mSel)li.className='on';
-      li.appendChild(box(u.l,u.r));
+      li.appendChild(box(u.l,u.r,u.f));
       var sp=document.createElement('span');sp.textContent=u.n;li.appendChild(sp);
       var tg=tagEl(u.r);if(tg){tg.style.marginLeft='auto';li.appendChild(tg)}
       li.addEventListener('mousedown',function(e){e.preventDefault();mPick(u.n)});   // giữ nguyên focus ô nhập
@@ -1192,9 +1209,11 @@
             if(!s.metadata.hasPendingWrites&&a.lastIdle&&a.lastIdle.toMillis){
         var li=Math.floor(a.lastIdle.toMillis());idleLast=a.lastIdle.toMillis();
         var idleDone=a.idleAt&&a.idleAt.toMillis&&Math.floor(a.idleAt.toMillis())===li;
-        if(li>0&&li!==idleTried&&!idleDone&&li%IDLE_MOD<(a.idleLv>0?IDLE_ZKM_HIT:IDLE_HIT)&&me.l<MAX_LEVEL){idleTried=li;claimIdle(a.lastIdle,a.idleLv||0)}
+        if(li>0&&li!==idleTried&&!idleDone&&li%IDLE_MOD<IDLE_HIT&&me.l<MAX_LEVEL){idleTried=li;claimIdle(a.lastIdle)}
       }
-      me.xen=a.xen||0;petId=a.pet?String(a.pet):'';syncPet();renderXen();
+      me.xen=a.xen||0;petId=a.pet?String(a.pet):'';
+      var nf=safeFrame(a.frame);if(nf!==(me.f||'')){me.f=nf;renderMe(false);renderUsers();presence(me2p());renderInv()}   // khung đang gắn
+      syncPet();renderXen();
       if(!s.metadata.hasPendingWrites&&a.lastBox&&a.lastBox.toMillis){lastBoxTs=a.lastBox;settleBox()}
       var wasMuted=me.mutedUntil>Date.now();
       me.mutedUntil=tsMs(a.mutedUntil);me.muteReason=a.muteReason?String(a.muteReason):'';
@@ -1208,14 +1227,14 @@
     },function(err){console.error(err)}));
 
     // 0b) Đếm ngọc trong kho
-    gemTried=0;lastBoxTs=null;petsLoaded=false;boxTried=0;boxWait=false;gemsLoaded=false;invMove=false;loadLayout();
+    gemTried=0;lastBoxTs=null;gemFAt=0;petsLoaded=false;boxTried=0;boxWait=false;gemsLoaded=false;invMove=false;loadLayout();
         unsubs.push(fs.doc('inv/'+me.uid).onSnapshot(function(s){
       if(!s.exists){fs.doc('inv/'+me.uid).set({bless:0,soul:0}).catch(noop);return}
-      var d=s.data();gemCount.bless=d.bless||0;gemCount.soul=d.soul||0;gemsLoaded=true;renderInv();
+      var d=s.data();gemCount.bless=d.bless||0;gemCount.soul=d.soul||0;FRAME_KEYS.forEach(function(k){gemCount[k]=d[k]||0});gemFAt=d.fAt&&d.fAt.toMillis?Math.floor(d.fAt.toMillis()):0;gemsLoaded=true;renderInv();settleBox();
     },noop));
     unsubs.push(fs.collection('pets').where('uid','==',me.uid).onSnapshot(function(q){
-    petDocs={};gemCount.angel=0;gemCount.imp=0;gemCount.zkm=0;
-    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x),pend:!!(x.upAt&&x.upAt.toMillis&&!(x.upDone&&x.upDone.toMillis&&x.upDone.toMillis()===x.upAt.toMillis()))};gemCount[t]=(gemCount[t]||0)+1;if((t==='angel'||t==='imp'||t==='zkm')&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
+    petDocs={};gemCount.angel=0;gemCount.imp=0;
+    q.forEach(function(d){var x=d.data(),t=String(x.type);petDocs[d.id]={t:t,lv:parseInt(x.lv,10)||1,eff:effLv(x)};gemCount[t]=(gemCount[t]||0)+1;if((t==='angel'||t==='imp'||t==='zkm')&&x.upAt&&!d.metadata.hasPendingWrites&&(!x.upDone||x.upDone.toMillis()!==x.upAt.toMillis()))resolveUp(d.id,x)});
     petsLoaded=true;syncPet();renderInv();settleBox();
   },noop));
     // 0c) Giao dịch: lời mời + phiên đang mở (mình là bên mời hoặc bên được mời)
@@ -1241,7 +1260,7 @@
       Object.keys(onlineIds).forEach(function(k){
         var p=onlineMap[k];
         if(k===me.uid||!p||!NAME_RE.test(String(p.n))||seen[p.n])return;
-        seen[p.n]=1;others.push({uid:k,n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p),pl:safePl(p.pl)});
+        seen[p.n]=1;others.push({uid:k,n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p),pl:safePl(p.pl),f:safeFrame(p.f)});
       });
       var now={};
       others.forEach(function(u){
