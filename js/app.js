@@ -40,6 +40,7 @@
   var FRAME_NAME={f1:'Khung Gỗ',f2:'Khung Vàng',f3:'Khung Thiên Thạch',f4:'Khung Lục Bảo',f5:'Khung Kim Cương Xanh',f6:'Khung Hắc Ám',f7:'Khung Ruby',f8:'Khung Lửa Sét',f9:'Khung Thiên Thần'};
   function frameGroup(k){var n=parseInt(String(k).slice(1),10);return n<=3?1:(n<=6?2:3)}
   var FRAME_SELL={1:{b:5,s:0},2:{b:5,s:2},3:{b:10,s:3}};   // đổi ngọc theo nhóm: phải khớp frB / frS trong rules
+  var SELL_B=[0,5,6,7,9,12,15,18,22,27], SELL_S=[0,0,0,0,0,0,0,0,1,3];   // đổi pet lấy ngọc theo cấp 1..9: phải khớp refB / refS trong rules
   function safeFrame(v){return FRAME_KEYS.indexOf(v)>=0?v:''}
   function frameEl(k){
     var im=new Image();im.draggable=false;im.alt='';im.className='frm';
@@ -496,8 +497,8 @@
       d.textContent=sel.frame?T.n+' ×'+sel.n+' · Nhóm '+frameGroup(sel.type)+(eqf?' · đang gắn':''):sel.gem?T.n+' ×'+sel.n:T.n+' cấp '+sel.lv+' ×'+sel.n+' · '+petDesc(sel.type,sel.lv)+(eq?' · đang gắn':'');
     }else d.textContent='Bấm vào một ô để xem chi tiết.';
     var u=$('invuse');u.hidden=!sel||(sel.gem&&!sel.frame);u.textContent=sel&&sel.frame?(eqf?'Gỡ khung':'Gắn khung'):(eq?'Gỡ pet':'Gắn pet');
-    var sb=$('invsell');sb.hidden=!(sel&&sel.frame);
-    if(sel&&sel.frame){sb.disabled=sellBusy||sel.n-(eqf?1:0)<1;sb.textContent=(sellKey===sel.type&&Date.now()-sellArm<=4000)?'Xác nhận đổi':'Đổi ngọc'}
+    var sb=$('invsell'),canSell=!!(sel&&(sel.frame||!sel.gem));sb.hidden=!canSell;
+    if(canSell){sb.disabled=sellBusy||(sel.frame?sel.n-(eqf?1:0)<1:!petSellId(sel));sb.textContent=(sellKey===sel.key&&Date.now()-sellArm<=4000)?'Xác nhận đổi':'Đổi ngọc'}
     var mv=$('invmv');mv.hidden=!sel;mv.textContent=invMove?'Hủy di chuyển':'Di chuyển';
     renderUp();if(trCur)trRender();
   }
@@ -558,8 +559,27 @@
   /* ---- Đổi khung lấy ngọc (khung đang gắn thì phải giữ lại 1 cái) ---- */
   var sellArm=0,sellKey='',sellBusy=false;
   function sellText(k){var s=FRAME_SELL[frameGroup(k)];return s.b+' ngọc ước nguyện'+(s.s?' + '+s.s+' ngọc tâm linh':'')}
+  function petSellId(it){for(var i=0;i<it.ids.length;i++)if(it.ids[i]!==petId)return it.ids[i];return ''}   // con pet không đang gắn
+  function sellPet(it){   // đổi pet lấy ngọc: pet thành 'gone' + cộng ngọc vào inv, cùng 1 batch (khớp rules)
+    var id=petSellId(it),now=Date.now();
+    if(!id){$('boxm').textContent='Pet đang gắn thì không đổi được. Hãy gỡ pet trước.';return}
+    var b=SELL_B[it.lv]||0,s=SELL_S[it.lv]||0,txt=b+' ngọc ước nguyện'+(s?' + '+s+' ngọc tâm linh':'');
+    if(sellKey!==it.key||now-sellArm>4000){   // bấm lần 1: hỏi xác nhận
+      sellKey=it.key;sellArm=now;renderInv();
+      $('boxm').textContent='Đổi 1 '+GEM_TYPES[it.type].n+' cấp '+it.lv+' lấy '+txt+'. Bấm "Xác nhận đổi" để đồng ý.';
+      setTimeout(renderInv,4100);return;
+    }
+    sellArm=0;sellKey='';sellBusy=true;renderInv();
+    var FV=firebase.firestore.FieldValue,bt=fs.batch();
+    bt.update(fs.doc('pets/'+id),{uid:'gone',gone:true,goneAt:FV.serverTimestamp()});
+    bt.update(fs.doc('inv/'+me.uid),{bless:FV.increment(b),soul:FV.increment(s),sPet:id});
+    bt.commit().then(function(){$('boxm').textContent='Đã đổi '+GEM_TYPES[it.type].n+' cấp '+it.lv+' lấy '+txt+'.'})
+      .catch(function(err){console.error(err);$('boxm').textContent='Không đổi được (pet đang gắn, đang nâng cấp, hoặc bấm quá nhanh).'})
+      .then(function(){sellBusy=false;renderInv()});
+  }
   $('invsell').addEventListener('click',function(){
-    var it=selItem();if(!it||!it.frame||!me.uid||sellBusy)return;
+    var it=selItem();if(!it||!me.uid||sellBusy)return;
+    if(!it.frame){if(!it.gem)sellPet(it);return}
     var k=it.type,now=Date.now();
     if(it.n-(me.f===k?1:0)<1){$('boxm').textContent='Khung đang gắn thì không đổi được. Hãy gỡ khung trước.';return}
     if(sellKey!==k||now-sellArm>4000){   // bấm lần 1: hỏi xác nhận
@@ -642,11 +662,11 @@
     if(it&&it.frame){u.hidden=true;i.textContent='Đổi ngọc: '+sellText(it.type)+' cho mỗi khung. Khung đang gắn thì giữ lại 1 cái, không đổi hay giao dịch được.';return}
     if(!it||(it.type!=='angel'&&it.type!=='imp'&&it.type!=='zkm')){u.hidden=true;i.textContent='';return}
     var lv=it.lv;
-    if(lv>=9){u.hidden=true;i.textContent=GEM_TYPES[it.type].n+' đã đạt cấp tối đa (9).';return}
+    if(lv>=9){u.hidden=true;i.textContent=GEM_TYPES[it.type].n+' đã đạt cấp tối đa (9). Đổi ngọc: '+SELL_B[9]+' ước nguyện + '+SELL_S[9]+' tâm linh cho mỗi con (pet đang gắn thì không đổi được).';return}
     var c=upTab(it.type)[lv+1];
     u.hidden=false;u.textContent='Nâng cấp lên cấp '+(lv+1);
     u.disabled=upBusy||(gemCount.bless||0)<c.b||(gemCount.soul||0)<c.s;
-    i.textContent='Cần '+c.b+' bless'+(c.s?' + '+c.s+' soul':'')+' · thành công '+c.p+'% · thất bại giữ nguyên cấp '+upFail(lv)+' (vẫn mất nguyên liệu)';
+    i.textContent='Đổi ngọc: '+SELL_B[lv]+' ước nguyện'+(SELL_S[lv]?' + '+SELL_S[lv]+' tâm linh':'')+' cho mỗi con (pet đang gắn thì không đổi được) · Nâng cấp: cần '+c.b+' bless'+(c.s?' + '+c.s+' soul':'')+' · thành công '+c.p+'% · thất bại giữ nguyên cấp '+upFail(lv)+' (vẫn mất nguyên liệu)';
   }
   $('invup').addEventListener('click',function(){
     if(upBusy||!me.uid)return;
