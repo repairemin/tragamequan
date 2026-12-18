@@ -182,4 +182,7 @@ button{color:#fff4dc}
 }
 /* Không cho bôi chọn / kéo / giữ lâu để lưu ảnh avatar, pet, ngọc */
 .av img,.inv .slot img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.av{position:relative}
+.av img.frm{position:absolute;left:50%;top:50%;width:109.3%;height:auto;max-width:none;transform:translate(-50%,-50%);image-rendering:auto;pointer-events:none}
+.inv .slot img.fthumb{width:88%;image-rendering:auto}
 
