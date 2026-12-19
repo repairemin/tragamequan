@@ -52,19 +52,23 @@
      rồi phóng khung sao cho lỗ đó trùng đúng với ô avatar. Đo không được (ảnh không có lỗ, mở bằng file://...) thì dùng cỡ mặc định trong CSS. */
   var frameGeo={},frameWait={};
   function holeOf(w,h,A){
+    // Tô loang từ tâm trên các điểm trong suốt: khung bao của vùng đó chính là viền trong của khung.
+    // Tia sét / họa tiết nhô vào trong chỉ cắt bớt vùng trống, không làm đổi khung bao nên không bị lệch.
     var T=40,cx=w>>1,cy=h>>1;
     if(A(cx,cy)>T)return null;
-    var L=[],R=[],Tp=[],B=[];
-    [.3,.4,.5,.6,.7].forEach(function(r){
-      var y=Math.round(h*r),px=Math.round(w*r),l=cx,rr=cx,t=cy,b=cy;
-      while(l>0&&A(l,y)<=T)l--;
-      while(rr<w-1&&A(rr,y)<=T)rr++;
-      while(t>0&&A(px,t)<=T)t--;
-      while(b<h-1&&A(px,b)<=T)b++;
-      L.push(l+1);R.push(rr);Tp.push(t+1);B.push(b);
-    });
-    function med(a){a.sort(function(p,q){return p-q});return a[a.length>>1]}
-    var hl=med(L)/w,hr=med(R)/w,ht=med(Tp)/h,hb=med(B)/h,fw=hr-hl,fh=hb-ht;
+    var seen=new Uint8Array(w*h),st=[cy*w+cx],x0=cx,x1=cx,y0=cy,y1=cy,leak=false;
+    seen[cy*w+cx]=1;
+    while(st.length){
+      var i=st.pop(),x=i%w,y=(i-x)/w;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(x===0||y===0||x===w-1||y===h-1)leak=true;
+      if(x>0&&!seen[i-1]&&A(x-1,y)<=T){seen[i-1]=1;st.push(i-1)}
+      if(x<w-1&&!seen[i+1]&&A(x+1,y)<=T){seen[i+1]=1;st.push(i+1)}
+      if(y>0&&!seen[i-w]&&A(x,y-1)<=T){seen[i-w]=1;st.push(i-w)}
+      if(y<h-1&&!seen[i+w]&&A(x,y+1)<=T){seen[i+w]=1;st.push(i+w)}
+    }
+    if(leak)return null;   // khung hở ra ngoài: không có viền trong rõ ràng, dùng cỡ mặc định
+    var hl=x0/w,hr=(x1+1)/w,ht=y0/h,hb=(y1+1)/h,fw=hr-hl,fh=hb-ht;
     if(!(fw>.3&&fh>.3&&fw<=1&&fh<=1))return null;
     return {l:-hl/fw*100,t:-ht/fh*100,w:100/fw,h:100/fh};   // phần trăm so với ô avatar
   }
