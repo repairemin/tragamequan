@@ -245,3 +245,6 @@ button{color:#fff4dc}
 .pcard .out{display:block;width:calc(100% - 1rem);margin:0 .5rem .4rem;padding:.2rem;font-size:.68rem;text-align:center}
 @media (hover:none){.pcard{pointer-events:auto}}   /* điện thoại: thẻ bấm được (nút Nhắn riêng) */
 @media (hover:hover){.pcard .out{display:none}}   /* máy tính: thẻ ẩn ngay khi rời tên nên không cần nút, bấm vào tên để nhắn riêng */
+/* Chỗ nào bấm vào không làm gì thì con trỏ dấu hỏi (chỉ để rê chuột xem thẻ) */
+.m:not(.off) .name.pt{cursor:help}
+@media (hover:hover){#users li.mine{cursor:help}}
