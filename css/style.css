@@ -235,7 +235,7 @@ button{color:#fff4dc}
 .pch b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 1.1rem "Pixelify Sans",monospace;color:var(--amber)}
 .pch .tag{margin:0}
 .pcv{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.8rem 1.4rem;padding:1.1rem 1rem .7rem}
-.pcard .av img{height:4.4rem}
+.pcard .av img:not(.frm){height:4.4rem}
 .pcs{margin:0;padding:0 1rem .6rem;text-align:center;font-size:.82rem;color:var(--dim);overflow-wrap:anywhere}
 .pcs::before{content:"\201C"}
 .pcs::after{content:"\201D"}
