@@ -69,6 +69,7 @@
   /* ================= Trạng thái ================= */
   var me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};
   var others=[],onlineMap={};
+  var onNames={},presReady=false,joinTried=false;   // onNames: tên đang online; presReady: đã nhận dữ liệu online lần đầu (trước đó chưa làm mờ ai)
   var stat={},stSel=false,stSelT=0;   // stat: uid -> nội dung stt (nghe từ collection statuses)
   var convs={room:[]},cur='room',unread={},mentioned={},roomLive=false,uidCache={};
   var started=false,unsubs=[],sessionId=0,closed={};   // closed: {tên_người: mốc_giờ_đã_tắt_chat_riêng}
@@ -131,8 +132,10 @@
   function draw(x){
     var u=x.u;
     var m=document.createElement('div');m.className='m'+(x.mine?' me':'')+(x.del?' del':'')+(x.ping&&!x.del?' ping':'');
+    var real=u.n!=='Hệ thống';
+    if(real){m.setAttribute('data-un',u.n);if(!onlineNow(u.n))m.classList.add('off')}
     var b=document.createElement('div');b.className='body';
-    var n=document.createElement('span');n.className='name';n.textContent=u.n+':';
+    var n=document.createElement('span');n.className='name';n.textContent=u.n+':';if(real)mark(n,u.n);
     var t=document.createElement('span');t.className='t';t.textContent=x.t;
     var p=document.createElement('p');p.className='txt'+(u.n==='Hệ thống'?' sysb':'');
     var tg=tagEl(u.r);if(tg)p.appendChild(tg);
@@ -150,7 +153,9 @@
         if(x.rq&&!x.del)b.appendChild(quoteEl(x.rq));
     b.appendChild(p);
     if(x.id)m.dataset.id=x.id;
-    m.appendChild(box(u.l,u.r,u.f));if(u.p)m.appendChild(petBox(u.p,u.pl));m.appendChild(b);
+    var av=box(u.l,u.r,u.f);if(real)mark(av,u.n);m.appendChild(av);
+    if(u.p){var pb=petBox(u.p,u.pl);if(real)mark(pb,u.n);m.appendChild(pb)}
+    m.appendChild(b);
         if(x.c==='room'&&x.id&&!x.del&&u.n!=='Hệ thống'){
       var rb=document.createElement('button');rb.type='button';rb.className='rbtn';rb.textContent='↩';
       rb.title='Trả lời';rb.setAttribute('aria-label','Trả lời '+u.n);rb.onclick=function(){setReply(x)};
@@ -166,6 +171,7 @@
     log.scrollTop=log.scrollHeight;
   }
   function redraw(){
+    pcClose();
     var top=log.scrollTop;
     log.textContent='';(convs[cur]||[]).forEach(function(x){draw(x)});
     log.scrollTop=top;
@@ -220,7 +226,7 @@
     });
   }
   function go(c){
-    cur=c;unread[c]=0;mentioned[c]=false;mClose();clearReply();log.textContent='';$('tradeb').hidden=(c==='room');
+    cur=c;unread[c]=0;mentioned[c]=false;mClose();pcClose();clearReply();log.textContent='';$('tradeb').hidden=(c==='room');
     convs[c].forEach(function(x){draw(x)});
     renderTabs();
     var i=$('in');
@@ -288,11 +294,13 @@
     usersEl.textContent='';
     [me].concat(others).forEach(function(u){
       var li=document.createElement('li');
-      var s=document.createElement('span');s.textContent=u.n;
+      var s=document.createElement('span');s.textContent=u.n;mark(s,u.n);
       var col=document.createElement('div');col.className='nm';col.appendChild(s);
       var tx=u.uid?(stat[u.uid]||''):'';
       if(tx){var st=document.createElement('small');st.className='stt';st.textContent=tx;st.title=tx;col.appendChild(st)}
-      li.appendChild(box(u.l,u.r,u.f));if(u.p)li.appendChild(petBox(u.p,u===me?me.plv:u.pl));li.appendChild(col);var tg=tagEl(u.r);if(tg)li.appendChild(tg);
+      var uav=box(u.l,u.r,u.f);mark(uav,u.n);li.appendChild(uav);
+      if(u.p){var upb=petBox(u.p,u===me?me.plv:u.pl);mark(upb,u.n);li.appendChild(upb)}
+      li.appendChild(col);var tg=tagEl(u.r);if(tg)li.appendChild(tg);
       // Nút bút / thùng rác: người dùng thấy ở tên MÌNH; admin thấy thùng rác ở tên người khác đang có stt
       var acts=[];
       if(u===me){
@@ -308,9 +316,10 @@
         li.className='mine'+(stSel?' sel':'');li.tabIndex=0;
         var tgl=function(){stSel=!stSel;clearTimeout(stSelT);if(stSel)stSelT=setTimeout(function(){stSel=false;renderUsers()},6000);renderUsers()};
         li.onclick=tgl;li.onkeydown=function(e){if(e.key==='Enter')tgl()};
-      }else{li.className='dm';li.title='Nhắn riêng';li.tabIndex=0;li.onclick=function(){openDm(u)};li.onkeydown=function(e){if(e.key==='Enter')openDm(u)}}
+      }else{li.className='dm';li.tabIndex=0;li.onclick=function(){openDm(u)};li.onkeydown=function(e){if(e.key==='Enter')openDm(u)}}
     });
     $('count').textContent=(others.length+1)+' người đang online';
+    refreshOnline();pcRefresh();
     if(!ml.hidden)mScan();   // danh sách người online đổi thì gợi ý cũng cập nhật
   }
   function renderMe(pop){
@@ -325,8 +334,126 @@
     xp.textContent='Level '+me.l+' · '+c.xp+'/'+n+' XP';
   }
 
+    /* ================= Thẻ hồ sơ + làm mờ người offline =================
+     - Người đang online: nick / tin nhắn sáng, rê chuột (hoặc chạm trên điện thoại) vào nick, avatar, pet để mở thẻ.
+     - Người đã offline: nick / tin nhắn mờ nhẹ, không có thẻ.
+     Dữ liệu thẻ lấy từ online/{uid} (ai cũng đọc được), không tốn thêm lượt đọc. */
+  var pc=$('pcard'),pcFor='',pcAnchor=null,pcList=false,pcShowT=0,pcHideT=0,pcHover=false,pcSig='';
+  function noHover(){return !!(window.matchMedia&&matchMedia('(hover:none)').matches)}
+  function noTitle(el){[].forEach.call(el.querySelectorAll('[title]'),function(i){i.removeAttribute('title')})}   // tránh tooltip mặc định chồng lên thẻ
+  function mark(el,n){el.classList.add('pt');el.setAttribute('data-pn',n);noTitle(el)}
+  function onlineNow(n){return !presReady||n===me.n||!!onNames[n]}   // chưa có dữ liệu online thì chưa làm mờ ai
+  function refreshOnline(){
+    [].forEach.call(log.querySelectorAll('.m[data-un]'),function(m){m.classList.toggle('off',!onlineNow(m.getAttribute('data-un')))});
+  }
+  function profileOf(n){
+    if(!n)return null;
+    if(n===me.n)return {uid:me.uid,n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||1,f:me.f||'',j:me.jt&&me.jt.toMillis?me.jt.toMillis():0,me:true};
+    for(var i=0;i<others.length;i++)if(others[i].n===n)return others[i];
+    return null;
+  }
+  function fmtDay(ms){
+    var d=new Date(ms);function z(n){return ('0'+n).slice(-2)}
+    return z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear();
+  }
+  function pcRow(dl,k,v){
+    var a=document.createElement('dt');a.textContent=k;
+    var b=document.createElement('dd');b.textContent=v;
+    dl.appendChild(a);dl.appendChild(b);
+  }
+  function pcSigOf(p){return [p.n,p.l,p.r,p.p,p.pl,p.f,p.j,p.uid?(stat[p.uid]||''):''].join('|')}
+  function pcRender(p){
+    pc.textContent='';pcSig=pcSigOf(p);
+    var h=document.createElement('div');h.className='pch';
+    var nm=document.createElement('b');nm.textContent=p.n;h.appendChild(nm);
+    var tg=tagEl(p.r);if(tg)h.appendChild(tg);
+    pc.appendChild(h);
+    var v=document.createElement('div');v.className='pcv';
+    var a=box(p.l,p.r,p.f);noTitle(a);v.appendChild(a);
+    if(p.p){var q=petBox(p.p,p.pl);noTitle(q);v.appendChild(q)}
+    pc.appendChild(v);
+    var tx=p.uid?(stat[p.uid]||''):'';
+    if(tx){var s=document.createElement('p');s.className='pcs';s.textContent=tx;pc.appendChild(s)}
+    var dl=document.createElement('dl');dl.className='pci';
+    pcRow(dl,'Level',String(p.l));
+    pcRow(dl,'Pet',p.p?GEM_TYPES[p.p].n+' cấp '+p.pl:'Không có');
+    pcRow(dl,'Khung',p.f?FRAME_NAME[p.f]:'Không có');
+    pcRow(dl,'Tham gia',p.j?fmtDay(p.j):'Không rõ');
+    pc.appendChild(dl);
+    if(!p.me){
+      var b=document.createElement('button');b.type='button';b.className='out';b.textContent='Nhắn riêng';
+      b.onclick=function(){pcClose();openDm(p)};
+      pc.appendChild(b);
+    }
+  }
+  function pcPlace(el){
+    var r=el.getBoundingClientRect(),w=pc.offsetWidth,h=pc.offsetHeight,vw=document.documentElement.clientWidth,vh=window.innerHeight,g=6,x,y;
+    if(vw<=480){x=(vw-w)/2;y=r.bottom+g;if(y+h>vh-8)y=r.top-h-g}   // điện thoại: căn giữa, nằm dưới (hoặc trên) tên
+    else{x=r.right+g;if(x+w>vw-8)x=r.left-w-g;if(x<8)x=(vw-w)/2;y=r.top-12}   // máy tính: bên phải tên, hết chỗ thì lật sang trái
+    y=Math.max(8,Math.min(y,vh-h-8));x=Math.max(8,Math.min(x,vw-w-8));
+    pc.style.left=x+'px';pc.style.top=y+'px';
+  }
+  function pcOpen(el){
+    var n=el.getAttribute('data-pn'),p=profileOf(n);if(!p)return;
+    clearTimeout(pcHideT);
+    if(pcAnchor===el&&!pc.hidden)return;
+    pcFor=n;pcAnchor=el;pcList=!!el.closest('#users');
+    pcRender(p);pc.hidden=false;pcPlace(el);
+  }
+  function pcClose(){
+    clearTimeout(pcShowT);clearTimeout(pcHideT);
+    if(pc)pc.hidden=true;
+    pcFor='';pcAnchor=null;pcHover=false;
+  }
+  // Dữ liệu đổi (lên level, đổi pet / khung, stt mới, người đó thoát...) thì thẻ đang mở cập nhật theo
+  function pcRefresh(){
+    if(!pc||pc.hidden)return;
+    var p=profileOf(pcFor);if(!p){pcClose();return}
+    var alive=!!pcAnchor&&document.body.contains(pcAnchor);
+    if(!alive&&noHover()&&pcList){   // danh sách bên phải vẽ lại: trên điện thoại bám sang phần tử mới
+      var na=document.querySelector('#users .pt[data-pn="'+pcFor+'"]');
+      if(na){pcAnchor=na;alive=true}
+    }
+    if(pcSigOf(p)!==pcSig)pcRender(p);
+    if(alive)pcPlace(pcAnchor);
+    else if(!pcHover){clearTimeout(pcHideT);pcHideT=setTimeout(pcClose,600)}   // nếu chuột vẫn đang đứng đó thì mouseover mới sẽ hủy hẹn giờ này
+  }
+  function pcScroll(e){
+    var c=e.currentTarget;
+    if(pc.hidden||!pcAnchor||!c.contains(pcAnchor))return;
+    var a=pcAnchor.getBoundingClientRect(),b=c.getBoundingClientRect();
+    if(a.bottom<b.top||a.top>b.bottom)pcClose();else pcPlace(pcAnchor);
+  }
+  log.addEventListener('scroll',pcScroll,{passive:true});
+  usersEl.addEventListener('scroll',pcScroll,{passive:true});
+  document.addEventListener('mouseover',function(e){
+    if(noHover())return;
+    var el=e.target.closest&&e.target.closest('.pt');if(!el)return;
+    if(!profileOf(el.getAttribute('data-pn')))return;   // người đã offline: không có thẻ
+    clearTimeout(pcHideT);clearTimeout(pcShowT);
+    pcShowT=setTimeout(function(){pcOpen(el)},pc.hidden?150:0);
+  });
+  document.addEventListener('mouseout',function(e){
+    if(noHover())return;
+    var el=e.target.closest&&e.target.closest('.pt');if(!el)return;
+    clearTimeout(pcShowT);clearTimeout(pcHideT);pcHideT=setTimeout(pcClose,220);
+  });
+  pc.addEventListener('mouseenter',function(){pcHover=true;clearTimeout(pcHideT)});
+  pc.addEventListener('mouseleave',function(){pcHover=false;clearTimeout(pcHideT);pcHideT=setTimeout(pcClose,220)});
+  // Điện thoại: chạm vào nick / avatar / pet để mở thẻ (không mở chat riêng), chạm ra ngoài để đóng
+  document.addEventListener('click',function(e){
+    var t=e.target,el=t.closest?t.closest('.pt'):null;
+    if(noHover()&&el&&profileOf(el.getAttribute('data-pn'))){
+      e.stopPropagation();e.preventDefault();
+      if(!pc.hidden&&pcAnchor===el)pcClose();else{pcClose();pcOpen(el)}
+      return;
+    }
+    if(!pc.hidden&&!pc.contains(t)&&!el)pcClose();
+  },true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')pcClose()});
+
   /* ================= Presence (ai đang online) – RTDB + Firestore online/{uid} ================= */
-  function me2p(){return {n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,f:me.f||''}}
+  function me2p(){var o={n:me.n,l:me.l,r:me.r,p:me.p||'',pl:me.plv||0,f:me.f||''};if(me.jt)o.j=me.jt;return o}
   function presence(p){
     if(!rtdb||!me.uid)return Promise.resolve();
     var r=rtdb.ref('presence/'+me.uid);
@@ -339,6 +466,11 @@
   /* ================= Tính điểm =================
      Tổng XP lưu ở Firestore (accounts/{uid}.total). Rules phía server chỉ cho
      cộng đúng +10 mỗi lần và cách nhau >= 15 giây, nên không tự sửa số được. */
+  function backfillJoined(){
+    var u=auth&&auth.currentUser,ct=u&&u.metadata&&u.metadata.creationTime,ms=ct?Date.parse(ct):0;
+    if(!ms||isNaN(ms))return;
+    fs.doc('accounts/'+me.uid).update({joined:firebase.firestore.Timestamp.fromMillis(ms)}).catch(function(e){console.error('joined:',e&&e.code)});
+  }
   function resync(){
     fs.doc('accounts/'+me.uid).get().then(function(s){
       if(!s.exists)return;
@@ -1259,7 +1391,7 @@
   });
 
   function startRoom(r){
-    if(started)return;started=true;
+    if(started)return;started=true;presReady=false;onNames={};joinTried=false;
     me.uid=r.uid;me.n=r.username;me.r=safeRole(r.role);me.total=r.total||0;me.l=calc(me.total).l;me.last=0;me.lastTxt='';
     renderUsers();renderMe(false);renderTabs();adminUi();
     sys(RULES_TEXT,'room');
@@ -1284,6 +1416,10 @@
         if(li>0&&li!==idleTried&&!idleDone&&li%IDLE_MOD<IDLE_HIT&&me.l<MAX_LEVEL){idleTried=li;claimIdle(a.lastIdle)}
       }
       me.xen=a.xen||0;petId=a.pet?String(a.pet):'';
+      if(!s.metadata.hasPendingWrites){   // ngày tham gia: có rồi thì gửi kèm presence, tài khoản cũ chưa có thì tự ghi 1 lần
+        if(a.joined&&a.joined.toMillis){if(!me.jt||me.jt.toMillis()!==a.joined.toMillis()){me.jt=a.joined;presence(me2p())}}
+        else if(!joinTried&&!s.metadata.fromCache){joinTried=true;backfillJoined()}
+      }
       var nf=safeFrame(a.frame);if(nf!==(me.f||'')){me.f=nf;renderMe(false);renderUsers();presence(me2p());renderInv()}   // khung đang gắn
       syncPet();renderXen();
       if(!s.metadata.hasPendingWrites&&a.lastBox&&a.lastBox.toMillis){lastBoxTs=a.lastBox;settleBox()}
@@ -1326,13 +1462,13 @@
     var onConn=function(s){if(s.val()===true)presence(me2p())};
     connRef.on('value',onConn);unsubs.push(function(){connRef.off('value',onConn)});
     var pRef=rtdb.ref('presence');
-    var known=null,ann={},onlineIds={};   // known: ai đã online ở lần trước (null = lần đầu, không báo)
+    var known=null,ann={},onlineIds={},gotO=false,gotP=false;   // known: ai đã online ở lần trước (null = lần đầu, không báo)
     function rebuildPeers(){
       var seen={};others=[];
       Object.keys(onlineIds).forEach(function(k){
         var p=onlineMap[k];
         if(k===me.uid||!p||!NAME_RE.test(String(p.n))||seen[p.n])return;
-        seen[p.n]=1;others.push({uid:k,n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p),pl:safePl(p.pl),f:safeFrame(p.f)});
+        seen[p.n]=1;others.push({uid:k,n:p.n,l:safeLv(p.l),r:safeRole(p.r),p:safePet(p.p),pl:safePl(p.pl),f:safeFrame(p.f),j:p.j&&p.j.toMillis?p.j.toMillis():0});
       });
       var now={};
       others.forEach(function(u){
@@ -1342,10 +1478,11 @@
           ann[u.n]=Date.now();add({n:'Hệ thống',l:me.l},'đã đăng nhập.',false,'room',undefined,{tag:u.r});
         }
       });
-      known=now;
+      known=now;onNames=now;if(gotO&&gotP)presReady=true;
       renderUsers();
     }
     unsubs.push(fs.collection('online').onSnapshot(function(s){
+      gotO=true;
       s.docChanges().forEach(function(c){
         if(c.type==='removed')delete onlineMap[c.doc.id];
         else onlineMap[c.doc.id]=c.doc.data();
@@ -1353,7 +1490,7 @@
       rebuildPeers();
     },function(err){console.error('online:',err&&err.code)}));
     var onPeers=function(s){
-      onlineIds=s.val()||{};
+      onlineIds=s.val()||{};gotP=true;
       rebuildPeers();
     };
     pRef.on('value',onPeers,function(err){console.error(err)});
@@ -1427,7 +1564,7 @@
   function stopRoom(){
     unsubs.forEach(function(f){try{f()}catch(e){}});unsubs=[];started=false;
     var p=presence(null);
-    me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];onlineMap={};
+    me={uid:'',n:'',l:1,r:'user',total:0,last:0,lastTxt:'',mutedUntil:0,muteReason:'',lastSend:0,lastSendText:''};others=[];onlineMap={};onNames={};presReady=false;pcClose();
     log.textContent='';convs={room:[]};cur='room';unread={};mentioned={};roomLive=false;mClose();clearReply();uidCache={};closed={};stat={};stSel=false;$('st').hidden=true;$('warn').hidden=true;$('hint').textContent='';$('pw').hidden=true;pwClear();renderUsers();adminUi();
     $('in').placeholder='Nhập tin nhắn...';trReset();
     $('gems').textContent='';gemCount={};invSel='';invMove=false;gemsLoaded=false;petsLoaded=false;invLayout=[];$('inv').hidden=true;renderInv();petDocs={};petId='';boxBusy=false;$('boxm').textContent='';
@@ -1514,7 +1651,7 @@
       }).then(function(c){
         var user=c.user,b=fs.batch();
         b.set(fs.doc('usernames/'+u),{uid:user.uid});
-        b.set(fs.doc('accounts/'+user.uid),{username:u,total:0,lastXp:firebase.firestore.Timestamp.fromMillis(0)});
+        b.set(fs.doc('accounts/'+user.uid),{username:u,total:0,lastXp:firebase.firestore.Timestamp.fromMillis(0),joined:firebase.firestore.FieldValue.serverTimestamp()});
         return b.commit().then(function(){
           return {uid:user.uid,username:u,total:0};
         },function(err){
