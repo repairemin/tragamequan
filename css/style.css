@@ -222,3 +222,24 @@ button{color:#fff4dc}
 .boxpanel #boxb{width:100%;padding:.7rem;font-size:1.05rem;border-radius:0;box-shadow:0 4px 0 #8a6516;transition:transform .08s,box-shadow .08s}
 .boxpanel #boxb:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #8a6516}
 .boxpanel #boxb:disabled{opacity:.6;cursor:default}
+
+/* Người đã offline: tin nhắn và nick mờ nhẹ, vẫn đọc rõ */
+.m.off{opacity:.6}
+.m.off.ping{opacity:.8}
+.m:not(.off) .name.pt:hover{text-decoration:underline dotted;text-underline-offset:3px}
+
+/* Thẻ hồ sơ khi rê chuột / chạm vào tên người đang online */
+.pcard{position:fixed;left:0;top:0;z-index:9;width:15rem;max-width:calc(100vw - 1rem);background:var(--panel);border:2px solid var(--line);box-shadow:0 .4rem 0 rgba(0,0,0,.3)}
+.pcard[hidden]{display:none}
+.pch{display:flex;align-items:center;gap:.5rem;padding:.55rem .9rem;background:var(--me);border-bottom:2px solid var(--line)}
+.pch b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 1.1rem "Pixelify Sans",monospace;color:var(--amber)}
+.pch .tag{margin:0}
+.pcv{display:flex;justify-content:center;align-items:center;gap:1.4rem;padding:1.1rem 1rem .7rem}
+.pcard .av img{height:5.2rem}
+.pcs{margin:0;padding:0 1rem .6rem;text-align:center;font-size:.82rem;color:var(--dim);overflow-wrap:anywhere}
+.pcs::before{content:"\201C"}
+.pcs::after{content:"\201D"}
+.pci{display:grid;grid-template-columns:auto 1fr;gap:.2rem .9rem;margin:0;padding:.6rem 1rem .7rem;border-top:1px solid var(--line);font-size:.85rem}
+.pci dt{color:var(--dim)}
+.pci dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.pcard .out{display:block;width:calc(100% - 2rem);margin:0 1rem .8rem;text-align:center}
