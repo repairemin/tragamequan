@@ -471,7 +471,7 @@
   usersEl.addEventListener('scroll',pcScroll,{passive:true});
   // Máy tính: chỉ rê chuột vào TÊN (trong chat hoặc danh sách bên phải) và đứng yên PC_DELAY ms mới hiện thẻ; rời tên là ẩn ngay.
   // Avatar / pet không mở thẻ khi rê chuột (điện thoại vẫn chạm được vào cả nick, avatar, pet).
-  var PC_DELAY=2000;
+  var PC_DELAY=1000;
   function isNameEl(el){return !!el&&(el.classList.contains('name')||!!(el.parentNode&&el.parentNode.classList&&el.parentNode.classList.contains('nm')))}
   document.addEventListener('mouseover',function(e){
     if(noHover())return;
