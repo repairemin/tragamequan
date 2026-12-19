@@ -229,13 +229,13 @@ button{color:#fff4dc}
 .m:not(.off) .name.pt:hover{text-decoration:underline dotted;text-underline-offset:3px}
 
 /* Thẻ hồ sơ khi rê chuột / chạm vào tên người đang online */
-.pcard{position:fixed;left:0;top:0;z-index:9;width:15rem;max-width:calc(100vw - 1rem);background:var(--panel);border:2px solid var(--line);box-shadow:0 .4rem 0 rgba(0,0,0,.3)}
+.pcard{position:fixed;left:0;top:0;z-index:9;width:18.5rem;max-width:calc(100vw - 1rem);background:var(--panel);border:2px solid var(--line);box-shadow:0 .4rem 0 rgba(0,0,0,.3)}
 .pcard[hidden]{display:none}
 .pch{display:flex;align-items:center;gap:.5rem;padding:.55rem .9rem;background:var(--me);border-bottom:2px solid var(--line)}
 .pch b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 1.1rem "Pixelify Sans",monospace;color:var(--amber)}
 .pch .tag{margin:0}
-.pcv{display:flex;justify-content:center;align-items:center;gap:1.4rem;padding:1.1rem 1rem .7rem}
-.pcard .av img{height:5.2rem}
+.pcv{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.8rem 1.4rem;padding:1.1rem 1rem .7rem}
+.pcard .av img{height:4.4rem}
 .pcs{margin:0;padding:0 1rem .6rem;text-align:center;font-size:.82rem;color:var(--dim);overflow-wrap:anywhere}
 .pcs::before{content:"\201C"}
 .pcs::after{content:"\201D"}
