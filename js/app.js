@@ -45,7 +45,46 @@
   function frameEl(k){
     var im=new Image();im.draggable=false;im.alt='';im.className='frm';
     im.onerror=function(){if(im.parentNode)im.parentNode.removeChild(im)};   // thiếu ảnh khung -> bỏ qua, avatar vẫn hiện bình thường
-    im.src='avatars/fr'+k.slice(1)+'.png';return im;
+    im.src='avatars/fr'+k.slice(1)+'.png';frameFit(k,im);return im;
+  }
+  /* ---- Khớp viền trong của khung với viền avatar ----
+     Mỗi ảnh khung được đo 1 lần: tìm "lỗ trống" trong suốt ở giữa (lấy trung vị của 5 đường quét để không bị họa tiết đánh lừa),
+     rồi phóng khung sao cho lỗ đó trùng đúng với ô avatar. Đo không được (ảnh không có lỗ, mở bằng file://...) thì dùng cỡ mặc định trong CSS. */
+  var frameGeo={},frameWait={};
+  function holeOf(w,h,A){
+    var T=40,cx=w>>1,cy=h>>1;
+    if(A(cx,cy)>T)return null;
+    var L=[],R=[],Tp=[],B=[];
+    [.3,.4,.5,.6,.7].forEach(function(r){
+      var y=Math.round(h*r),px=Math.round(w*r),l=cx,rr=cx,t=cy,b=cy;
+      while(l>0&&A(l,y)<=T)l--;
+      while(rr<w-1&&A(rr,y)<=T)rr++;
+      while(t>0&&A(px,t)<=T)t--;
+      while(b<h-1&&A(px,b)<=T)b++;
+      L.push(l+1);R.push(rr);Tp.push(t+1);B.push(b);
+    });
+    function med(a){a.sort(function(p,q){return p-q});return a[a.length>>1]}
+    var hl=med(L)/w,hr=med(R)/w,ht=med(Tp)/h,hb=med(B)/h,fw=hr-hl,fh=hb-ht;
+    if(!(fw>.3&&fh>.3&&fw<=1&&fh<=1))return null;
+    return {l:-hl/fw*100,t:-ht/fh*100,w:100/fw,h:100/fh};   // phần trăm so với ô avatar
+  }
+  function measureFrame(im){
+    var w=im.naturalWidth,h=im.naturalHeight;if(!w||!h)return null;
+    var c=document.createElement('canvas');c.width=w;c.height=h;
+    var x=c.getContext('2d');x.drawImage(im,0,0);
+    var d=x.getImageData(0,0,w,h).data;
+    return holeOf(w,h,function(px,py){return d[(py*w+px)*4+3]});
+  }
+  function frameFit(k,el){
+    function apply(g){if(g){el.style.left=g.l+'%';el.style.top=g.t+'%';el.style.width=g.w+'%';el.style.height=g.h+'%';el.style.transform='none'}}
+    if(k in frameGeo){apply(frameGeo[k]);return}
+    if(frameWait[k]){frameWait[k].push(apply);return}
+    frameWait[k]=[apply];
+    var im=new Image();
+    function done(g){var q=frameWait[k];frameGeo[k]=g;delete frameWait[k];q.forEach(function(f){f(g)})}
+    im.onload=function(){var g=null;try{g=measureFrame(im)}catch(e){}done(g)};
+    im.onerror=function(){done(null)};
+    im.src='avatars/fr'+k.slice(1)+'.png';
   }
   function placeholder(lv,role){
     var c=role==='admin'?'#c0392b':role==='smod'?'#10f210':COLORS[(lv-1)%COLORS.length];
