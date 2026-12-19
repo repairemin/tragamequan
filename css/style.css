@@ -228,18 +228,20 @@ button{color:#fff4dc}
 .m.off.ping{opacity:.8}
 .m:not(.off) .name.pt:hover{text-decoration:underline dotted;text-underline-offset:3px}
 
-/* Thẻ hồ sơ khi rê chuột / chạm vào tên người đang online */
-.pcard{position:fixed;left:0;top:0;z-index:9;width:18.5rem;max-width:calc(100vw - 1rem);background:var(--panel);border:2px solid var(--line);box-shadow:0 .4rem 0 rgba(0,0,0,.3)}
+/* Thẻ hồ sơ khi rê chuột / chạm vào tên người đang online (gọn, khoảng một nửa cỡ cũ) */
+.pcard{position:fixed;left:0;top:0;z-index:9;width:9.5rem;max-width:calc(100vw - 1rem);background:var(--panel);border:1px solid var(--line);box-shadow:0 .2rem 0 rgba(0,0,0,.3);pointer-events:none}
 .pcard[hidden]{display:none}
-.pch{display:flex;align-items:center;gap:.5rem;padding:.55rem .9rem;background:var(--me);border-bottom:2px solid var(--line)}
-.pch b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 1.1rem "Pixelify Sans",monospace;color:var(--amber)}
-.pch .tag{margin:0}
-.pcv{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.8rem 1.4rem;padding:1.1rem 1rem .7rem}
-.pcard .av img:not(.frm){height:4.4rem}
-.pcs{margin:0;padding:0 1rem .6rem;text-align:center;font-size:.82rem;color:var(--dim);overflow-wrap:anywhere}
+.pch{display:flex;align-items:center;gap:.25rem;padding:.28rem .45rem;background:var(--me);border-bottom:1px solid var(--line)}
+.pch b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 .8rem "Pixelify Sans",monospace;color:var(--amber)}
+.pch .tag{margin:0;padding:0 .2rem;font-size:.6rem}
+.pcv{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.4rem .7rem;padding:.55rem .5rem .35rem}
+.pcard .av img:not(.frm){height:2.2rem}
+.pcs{margin:0;padding:0 .5rem .3rem;text-align:center;font-size:.68rem;color:var(--dim);overflow-wrap:anywhere}
 .pcs::before{content:"\201C"}
 .pcs::after{content:"\201D"}
-.pci{display:grid;grid-template-columns:auto 1fr;gap:.2rem .9rem;margin:0;padding:.6rem 1rem .7rem;border-top:1px solid var(--line);font-size:.85rem}
+.pci{display:grid;grid-template-columns:auto 1fr;gap:.1rem .45rem;margin:0;padding:.3rem .5rem .35rem;border-top:1px solid var(--line);font-size:.68rem;line-height:1.35}
 .pci dt{color:var(--dim)}
 .pci dd{margin:0;text-align:right;overflow-wrap:anywhere}
-.pcard .out{display:block;width:calc(100% - 2rem);margin:0 1rem .8rem;text-align:center}
+.pcard .out{display:block;width:calc(100% - 1rem);margin:0 .5rem .4rem;padding:.2rem;font-size:.68rem;text-align:center}
+@media (hover:none){.pcard{pointer-events:auto}}   /* điện thoại: thẻ bấm được (nút Nhắn riêng) */
+@media (hover:hover){.pcard .out{display:none}}   /* máy tính: thẻ ẩn ngay khi rời tên nên không cần nút, bấm vào tên để nhắn riêng */
