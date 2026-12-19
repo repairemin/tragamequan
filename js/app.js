@@ -469,20 +469,24 @@
   }
   log.addEventListener('scroll',pcScroll,{passive:true});
   usersEl.addEventListener('scroll',pcScroll,{passive:true});
+  // Máy tính: chỉ rê chuột vào TÊN (trong chat hoặc danh sách bên phải) và đứng yên PC_DELAY ms mới hiện thẻ; rời tên là ẩn ngay.
+  // Avatar / pet không mở thẻ khi rê chuột (điện thoại vẫn chạm được vào cả nick, avatar, pet).
+  var PC_DELAY=2000;
+  function isNameEl(el){return !!el&&(el.classList.contains('name')||!!(el.parentNode&&el.parentNode.classList&&el.parentNode.classList.contains('nm')))}
   document.addEventListener('mouseover',function(e){
     if(noHover())return;
-    var el=e.target.closest&&e.target.closest('.pt');if(!el)return;
+    var el=e.target.closest&&e.target.closest('.pt');if(!el||!isNameEl(el))return;
     if(!profileOf(el.getAttribute('data-pn')))return;   // người đã offline: không có thẻ
-    clearTimeout(pcHideT);clearTimeout(pcShowT);
-    pcShowT=setTimeout(function(){pcOpen(el)},pc.hidden?150:0);
+    if(e.relatedTarget&&el.contains(e.relatedTarget))return;   // chỉ di chuyển trong chính cái tên: không đặt lại giờ
+    pcClose();   // hủy hẹn giờ cũ và ẩn thẻ cũ (nếu còn)
+    pcShowT=setTimeout(function(){if(el.matches&&el.matches(':hover'))pcOpen(el)},PC_DELAY);   // sau 2 giây mà chuột vẫn đang ở trên tên mới hiện
   });
   document.addEventListener('mouseout',function(e){
     if(noHover())return;
-    var el=e.target.closest&&e.target.closest('.pt');if(!el)return;
-    clearTimeout(pcShowT);clearTimeout(pcHideT);pcHideT=setTimeout(pcClose,220);
+    var el=e.target.closest&&e.target.closest('.pt');if(!el||!isNameEl(el))return;
+    if(e.relatedTarget&&el.contains(e.relatedTarget))return;
+    pcClose();   // rời khỏi tên là ẩn ngay
   });
-  pc.addEventListener('mouseenter',function(){pcHover=true;clearTimeout(pcHideT)});
-  pc.addEventListener('mouseleave',function(){pcHover=false;clearTimeout(pcHideT);pcHideT=setTimeout(pcClose,220)});
   // Điện thoại: chạm vào nick / avatar / pet để mở thẻ (không mở chat riêng), chạm ra ngoài để đóng
   document.addEventListener('click',function(e){
     var t=e.target,el=t.closest?t.closest('.pt'):null;
