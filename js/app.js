@@ -37,7 +37,7 @@
   function safeRole(v){return v==='admin'||v==='smod'?v:'user'}
   /* ---- Khung avatar: f1..f9 ứng với file avatars/fr1.png .. fr9.png (khớp isFrame / frB / frS / boxType trong rules) ---- */
   var FRAME_KEYS=['f1','f2','f3','f4','f5','f6','f7','f8','f9'];
-  var FRAME_NAME={f1:'Khung Gỗ',f2:'Khung Vàng',f3:'Khung Thiên Thạch',f4:'Khung Lục Bảo',f5:'Khung Kim Cương Xanh',f6:'Khung Hắc Ám',f7:'Khung Ruby',f8:'Khung Lửa Sét',f9:'Khung Thiên Thần'};
+  var FRAME_NAME={f1:'Khung đá thô',f2:'Khung hồng ngọc',f3:'Khung lục bảo',f4:'Khung thảo mộc',f5:'Khung lửa thiêng',f6:'Khung băng tuyểt',f7:'Khung mãnh hổ',f8:'Khung thanh quy',f9:'Khung phượng hoàng'};
   function frameGroup(k){var n=parseInt(String(k).slice(1),10);return n<=3?1:(n<=6?2:3)}
   var FRAME_SELL={1:{b:5,s:0},2:{b:5,s:2},3:{b:10,s:3}};   // đổi ngọc theo nhóm: phải khớp frB / frS trong rules
   var SELL_B=[0,5,6,7,9,12,15,18,22,27], SELL_S=[0,0,0,0,0,0,0,0,1,3];   // đổi pet lấy ngọc theo cấp 1..9: phải khớp refB / refS trong rules
