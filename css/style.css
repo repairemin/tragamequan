@@ -248,3 +248,9 @@ button{color:#fff4dc}
 /* Chỗ nào bấm vào không làm gì thì con trỏ dấu hỏi (chỉ để rê chuột xem thẻ) */
 .m:not(.off) .name.pt{cursor:help}
 @media (hover:hover){#users li.mine{cursor:help}}
+.boxart img{width:6rem;height:6rem;object-fit:contain;image-rendering:pixelated}
+.x2bar{flex:1;min-width:0;margin:0 .75rem;overflow:hidden;white-space:nowrap;color:var(--amber);font-weight:700;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6rem);mask-image:linear-gradient(90deg,transparent,#000 6rem)}
+.x2bar span{display:inline-block;padding-left:100%;animation:x2run 14s linear infinite}
+@keyframes x2run{to{transform:translateX(-100%)}}
+@media (max-width:480px){header{flex-wrap:wrap}.x2bar{order:3;flex-basis:100%;margin:.3rem 0 0}}
+@media (prefers-reduced-motion:reduce){.x2bar span{padding-left:6rem}}
