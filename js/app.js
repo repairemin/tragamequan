@@ -30,6 +30,15 @@
     auth=firebase.auth();fs=firebase.firestore();rtdb=firebase.database();
   }catch(e){fbErr=e}
 
+
+      /* ---- Giờ vàng X2 XP: 18:00-22:00 giờ VN, theo giờ server ---- */
+  var srvOff=0;
+  if(rtdb)rtdb.ref('.info/serverTimeOffset').on('value',function(s){srvOff=s.val()||0});
+  function xpMul(){var h=new Date(Date.now()+srvOff).getUTCHours();return h>=11&&h<15?2:1}
+  setInterval(function(){$('x2bar').hidden=xpMul()===1},1000);
+
+    
+
   /* ================= Avatar ================= */
   var COLORS=['#8a6d4b','#7b8794','#6a9a73','#6b8fc0','#a97bc0','#c0787b','#d0a24a','#4fb5b0','#e0e0e0','#e8b84a'];
   var ROLE_FILE={admin:'avatars/admin.png',smod:'avatars/smod.png'};
@@ -933,7 +942,7 @@
     me.lastTxt=t;
     if(!ok)return null;
     me.last=now;
-    var gain=XP_PER_MSG+petBonus(me.p,me.peff||me.plv);var before=me.l;me.total+=gain;
+    var gain=(XP_PER_MSG+petBonus(me.p,me.peff||me.plv))*xpMul();var before=me.l;me.total+=gain;
     xpPop(gain);
     var up=calc(me.total).l>before;
     renderMe(up);
