@@ -547,6 +547,28 @@
      Các hằng số phải khớp firestore.rules. */
   var IDLE_GAP_MS=600000,IDLE_MOD=100,IDLE_HIT=25,IDLE_XP=10,IDLE_XEN=0.25;
   var idleLast=0,idleTried=0,idleBusy=false,idleBack=0;
+  var xpTried=0;
+  function rollXp(ms){
+    var r=(ms%100000)*48271%100000,f=Math.floor;
+    return r<95000?10
+      :r<98985?20+10*f((r-95000)*9/3985)
+      :r<99785?110+10*f((r-98985)*20/800)
+      :r<99935?310+10*f((r-99785)*30/150)
+      :r<99980?610+10*f((r-99935)*39/45)
+      :1000;
+  }
+  function claimXp(ts,bonus){
+    var ms=Math.floor(ts.toMillis()),t=ms%86400000;
+    var gain=(rollXp(ms)+bonus)*(t>=39600000&&t<54000000?2:1);
+    fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(gain),xpAt:ts})
+      .then(function(){
+        var before=me.l;me.total+=gain;
+        var up=calc(me.total).l>before;
+        renderMe(up);xpPop(gain);
+        if(up){renderUsers();presence(me2p());sys('Bạn đã lên level '+me.l+'.','room')}
+      })
+      .catch(function(e){console.error('XP lỗi:',e&&e.code)});
+  }
   function idleGapMs(){return me.p==='zkm'?600000-40000*(me.peff||me.plv||0):IDLE_GAP_MS}   // khớp idleGap() trong rules
   function idleTick(){
     if(!started||!me.uid||idleBusy||me.l>=MAX_LEVEL)return;
@@ -941,13 +963,8 @@
     var ok=t.length>=3&&t!==me.lastTxt&&now-me.last>=COOLDOWN_MS&&me.l<MAX_LEVEL;
     me.lastTxt=t;
     if(!ok)return null;
-    me.last=now;
-    var gain=(XP_PER_MSG+petBonus(me.p,me.peff||me.plv))*xpMul();var before=me.l;me.total+=gain;
-    xpPop(gain);
-    var up=calc(me.total).l>before;
-    renderMe(up);
-    if(up)renderUsers();   
-    return {up:up,gain:gain};
+        me.last=now;
+    return {bonus:petBonus(me.p,me.peff||me.plv)};
   }
 
   /* ================= Giao dịch (cả hai bên khóa -> tự chuyển đồ, miễn phí, không giới hạn số lần) =================
@@ -1214,9 +1231,11 @@
   function writeMsg(col,data,conv,xp){
     var FV=firebase.firestore.FieldValue,ref=fs.collection(col).doc(),b=fs.batch();
     b.set(ref,data);
-    b.set(fs.doc('limits/'+me.uid),{lastMsgAt:FV.serverTimestamp(),lastText:data.text,s:mySess});
-    if(xp)b.update(fs.doc('accounts/'+me.uid),{total:FV.increment(xp.gain),xen:FV.increment(XEN_PER_XP),lastXp:FV.serverTimestamp()});
-    return b.commit().then(function(){if(xp&&xp.up)presence(me2p())}).catch(function(err){
+        var lim={lastMsgAt:FV.serverTimestamp(),lastText:data.text,s:mySess};
+    if(xp)lim.mid=ref.id;
+    b.set(fs.doc('limits/'+me.uid),lim);
+    if(xp)b.update(fs.doc('accounts/'+me.uid),{xpB:xp.bonus,xen:FV.increment(XEN_PER_XP),lastXp:FV.serverTimestamp()});
+    return b.commit().catch(function(err){
       console.error(err);
       removeMsg(conv,ref.id);
       if(xp){me.last=Date.now();resync()}
@@ -1270,7 +1289,6 @@
     clearReply();
       var aw=award(v);                       // chỉ tính XP, chưa ghi lên server
     writeMsg('room_msgs',dd,'room',aw);    // tin + limits + XP đi cùng 1 batch
-    if(aw&&aw.up)sys('Bạn đã lên level '+me.l+'.','room');
   });
 
   /* ================= Gợi ý tên khi gõ @ (chỉ phòng chung) ================= */
@@ -1461,6 +1479,8 @@
       if(!s.metadata.hasPendingWrites&&a.lastXp&&a.lastXp.toMillis){
         me.last=Math.max(me.last,a.lastXp.toMillis());
         var lx=Math.floor(a.lastXp.toMillis());
+                  var done=a.xpAt&&a.xpAt.toMillis&&Math.floor(a.xpAt.toMillis())===lx;
+        if(a.xpB!==undefined&&!done&&lx!==xpTried&&calc(a.total||0).l<MAX_LEVEL){xpTried=lx;claimXp(a.lastXp,a.xpB)}
                 if(lx>0&&lx!==gemTried&&calc(a.total||0).l>=GEM_MIN_LV){
           if(lx%GEM_MOD<1){gemTried=lx;claimGem(a.lastXp,'bless')}
           else if(lx%250===1){gemTried=lx;claimGem(a.lastXp,'soul')}
