@@ -575,7 +575,7 @@
     var now=Date.now();
     if(now<idleBack||now-idleLast<idleGapMs()+15000)return;
     idleBusy=true;
-    fs.doc('accounts/'+me.uid).update({lastIdle:firebase.firestore.FieldValue.serverTimestamp()})
+    fs.doc('accounts/'+me.uid).update({lastIdle:firebase.firestore.FieldValue.serverTimestamp(),idleLv:me.p==='zkm'?(me.peff||me.plv||0):0})
       .catch(function(e){idleBack=Date.now()+120000;console.error('idle nhịp lỗi:',e&&e.code)})
       .then(function(){idleBusy=false});
   }
@@ -587,17 +587,17 @@
     setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e)},2000);
   }
 
-  function claimIdle(ts){
-        fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(IDLE_XP),xen:firebase.firestore.FieldValue.increment(IDLE_XEN),idleAt:ts})
+    function claimIdle(ts,lv){
+    var xp=IDLE_XP+8*lv;
+    fs.doc('accounts/'+me.uid).update({total:firebase.firestore.FieldValue.increment(xp),xen:firebase.firestore.FieldValue.increment(IDLE_XEN),idleAt:ts})
       .then(function(){
-        var before=me.l;me.total+=IDLE_XP;
+        var before=me.l;me.total+=xp;
         var up=calc(me.total).l>before;
         renderMe(up);if(up){renderUsers();presence(me2p())}
-        xpPop(IDLE_XP,IDLE_XEN);
+        xpPop(xp,IDLE_XEN);
       })
       .catch(function(e){console.error('idle XP lỗi:',e&&e.code)});
   }
-
 
 
 
@@ -1489,7 +1489,8 @@
             if(!s.metadata.hasPendingWrites&&a.lastIdle&&a.lastIdle.toMillis){
         var li=Math.floor(a.lastIdle.toMillis());idleLast=a.lastIdle.toMillis();
         var idleDone=a.idleAt&&a.idleAt.toMillis&&Math.floor(a.idleAt.toMillis())===li;
-        if(li>0&&li!==idleTried&&!idleDone&&li%IDLE_MOD<IDLE_HIT&&me.l<MAX_LEVEL){idleTried=li;claimIdle(a.lastIdle)}
+        var ilv=a.idleLv||0;
+        if(li>0&&li!==idleTried&&!idleDone&&li%IDLE_MOD<(ilv>0?50:IDLE_HIT)&&me.l<MAX_LEVEL){idleTried=li;claimIdle(a.lastIdle,ilv)}
       }
       me.xen=a.xen||0;petId=a.pet?String(a.pet):'';
       if(!s.metadata.hasPendingWrites){   // ngày tham gia: có rồi thì gửi kèm presence, tài khoản cũ chưa có thì tự ghi 1 lần
